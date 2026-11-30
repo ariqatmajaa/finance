@@ -958,6 +958,30 @@ body.addtab.docked:not(.kbopen) .wrap{padding-bottom:calc(var(--dockh,300px) + 2
 body.editing .bnav{display:none!important}
 body.editing:not(.kbopen) .sheet{bottom:0!important;padding-bottom:env(safe-area-inset-bottom,0px)!important}
 body.editing.docked:not(.kbopen) .wrap{padding-bottom:calc(var(--dockh,300px) + 24px + env(safe-area-inset-bottom,0px))!important}
+
+/* Keyboard huruf ala iPhone */
+.tkbd{display:flex;flex-direction:column;gap:6px;margin:10px -8px -6px;padding:6px 3px;border-radius:16px;background:var(--kbbg);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.tkbd[hidden]{display:none}
+.krow{display:flex;gap:5px;justify-content:center}
+.krow.kmid{padding:0 4.5%}
+.kk{flex:1 1 0;min-width:0;height:46px;border:0;border-radius:9px;background:var(--kbkey);color:var(--kbink);font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;font-size:22px;font-weight:400;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 0 rgba(0,0,0,.35);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kk.press{background:var(--kbkp)}
+.kk.kfn{background:var(--kbfn);font-size:15px}
+.kk.kfn.press{background:var(--kbkey)}
+.kk.k-shift,.kk.k-del{flex:0 0 13%;margin:0}
+.kk.k-shift{margin-right:2.5%}.kk.k-del{margin-left:2.5%}
+.kk.k-shift.on{background:var(--kbkey)}
+.kk svg{width:22px;height:22px}
+.kk.k-mode,.kk.k-mode2{flex:0 0 13%}
+.kk.k-mode2{margin-right:2.5%;font-size:14px}
+.kk.k-space{flex:1 1 auto;font-size:15px}
+.kk.k-done{flex:0 0 24%;background:var(--accent)!important;color:var(--accent-ink,#0a0c0b);font-weight:600}
+.kk.k-done.press{filter:brightness(.9)}
+:root{--kbfn:#aeb3bd}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--kbfn:#2c2d30}}
+:root[data-theme="dark"]{--kbfn:#2c2d30}
+.sheet #note.npact{border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--accent-soft)}
+.sheet #note{cursor:pointer;caret-color:transparent}
 </style>
 </head>
 <body>
@@ -1129,7 +1153,7 @@ body.editing.docked:not(.kbopen) .wrap{padding-bottom:calc(var(--dockh,300px) + 
           <input id="lot" class="num" inputmode="none" readonly value="1">
         </label>
         <label class="notelbl">
-          <input id="note" placeholder="Add a note" aria-label="Note">
+          <input id="note" placeholder="Add a note" aria-label="Note" readonly inputmode="none" autocomplete="off">
         </label>
         <label class="datelbl">
           <span class="datebox"><span id="dateText">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none"></rect><path d="M3 10h18M8 3v4M16 3v4" fill="none"></path></svg><input id="date" type="date" required aria-label="Tanggal"></span>
@@ -1137,6 +1161,7 @@ body.editing.docked:not(.kbopen) .wrap{padding-bottom:calc(var(--dockh,300px) + 
         <button class="btn full" id="save" type="submit" disabled>Save</button>
         <div class="msg full" id="sMsg"></div>
       </form>
+      <div class="tkbd" id="tkbd" hidden></div>
       <div class="npad" id="npad" hidden><button type="button" data-k="1"><b>1</b><small>&nbsp;</small></button><button type="button" data-k="2"><b>2</b><small>ABC</small></button><button type="button" data-k="3"><b>3</b><small>DEF</small></button><button type="button" data-k="4"><b>4</b><small>GHI</small></button><button type="button" data-k="5"><b>5</b><small>JKL</small></button><button type="button" data-k="6"><b>6</b><small>MNO</small></button><button type="button" data-k="7"><b>7</b><small>PQRS</small></button><button type="button" data-k="8"><b>8</b><small>TUV</small></button><button type="button" data-k="9"><b>9</b><small>WXYZ</small></button><button type="button" data-k="000" class="k000"><b>000</b></button><button type="button" data-k="0"><b>0</b><small>&nbsp;</small></button><button type="button" data-k="del" class="kdel" aria-label="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H20a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H8.5L2.5 12z" fill="none"></path><path d="M11.5 9.5l5 5M16.5 9.5l-5 5" fill="none"></path></svg></button></div>
     </div>
     <div class="sdone" id="sDone" hidden>
@@ -1480,7 +1505,7 @@ function openSheet(id){
   $("save").disabled = !db;
   markSel(); dockPad();
   // fokus langsung di dalam ketukan supaya keyboard tetap muncul walau pindah kategori
-  if(wasOpen && document.activeElement===$("note")){ npSet(null); }
+  if(wasOpen && npTarget==="note"){ npSet("note"); }
   else npSet(wasOpen && npTarget==="lot" && c.lots ? "lot" : "amt");
 }
 let _lastField=null;
@@ -1516,8 +1541,10 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !$("sheet").hidd
 let npTarget=null;
 function npSet(t){
   npTarget=t;
-  ["amt","lot"].forEach(id=>$(id).classList.toggle("npact", t===id));
-  $("npad").hidden=!t;
+  ["amt","lot","note"].forEach(id=>$(id).classList.toggle("npact", t===id));
+  $("npad").hidden=!(t==="amt"||t==="lot");
+  $("tkbd").hidden=t!=="note";
+  if(t==="note"){ kbMode="abc"; kbShift=!$("note").value; kbDraw(); }
   if(t && document.activeElement && document.activeElement.blur && document.activeElement!==document.body) document.activeElement.blur();
   dockPad();
 }
@@ -1526,7 +1553,60 @@ function npSet(t){
   el.addEventListener("pointerdown",e=>{ e.preventDefault(); npSet(id); });
   el.addEventListener("focus",()=>{ el.blur(); npSet(id); });
 });
-$("note").addEventListener("focus",()=>{ if(npTarget) npSet(null); });
+$("note").addEventListener("pointerdown",e=>{ e.preventDefault(); npSet("note"); });
+$("note").addEventListener("focus",()=>{ $("note").blur(); npSet("note"); });
+// ===== Keyboard huruf ala iPhone (ukuran sama dengan tombol angka)
+var kbMode="abc", kbShift=false;
+const KB={
+  abc:[["q","w","e","r","t","y","u","i","o","p"],["a","s","d","f","g","h","j","k","l"],["⇧","z","x","c","v","b","n","m","⌫"],["123","space","done"]],
+  num:[["1","2","3","4","5","6","7","8","9","0"],["-","/",":",";","(",")","Rp","&","@","\""],["#+=",".",",","?","!","'","⌫"],["ABC","space","done"]],
+  sym:[["[","]","{","}","#","%","^","*","+","="],["_","\\","|","~","<",">","$","€","£","•"],["123",".",",","?","!","'","⌫"],["ABC","space","done"]]
+};
+const KB_ICON={"⇧":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l8 8h-4.5v7h-7v-7H4z" fill="FILL"></path></svg>',
+  "⌫":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H20a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H8.5L2.5 12z" fill="none"></path><path d="M11.5 9.5l5 5M16.5 9.5l-5 5" fill="none"></path></svg>'};
+function kbDraw(){
+  const K=$("tkbd"); K.innerHTML="";
+  KB[kbMode].forEach((row,ri)=>{
+    const r=document.createElement("div"); r.className="krow"+(kbMode==="abc"&&ri===1?" kmid":"");
+    row.forEach(k=>{
+      const b=document.createElement("button"); b.type="button"; b.dataset.k=k;
+      const fn=["⇧","⌫","123","ABC","#+=","done","space"].includes(k);
+      b.className="kk"+(fn?" kfn k-"+({"⇧":"shift","⌫":"del","123":"mode","ABC":"mode","#+=":"mode2","done":"done","space":"space"}[k]):"");
+      if(k==="⇧"){ b.innerHTML=KB_ICON["⇧"].replace("FILL",kbShift?"currentColor":"none"); if(kbShift) b.classList.add("on"); }
+      else if(k==="⌫") b.innerHTML=KB_ICON["⌫"];
+      else if(k==="space") b.textContent="space";
+      else if(k==="done") b.textContent="done";
+      else b.textContent = (kbMode==="abc"&&kbShift) ? k.toUpperCase() : k;
+      r.appendChild(b);
+    });
+    K.appendChild(r);
+  });
+}
+function kbType(k){
+  const el=$("note"); let v=el.value;
+  if(k==="⌫"){ v=v.slice(0,-1); el.value=v; if(!v&&kbMode==="abc"&&!kbShift){ kbShift=true; kbDraw(); } return; }
+  if(k==="⇧"){ kbShift=!kbShift; kbDraw(); return; }
+  if(k==="123"){ kbMode = kbMode==="sym" ? "num" : "num"; kbDraw(); return; }
+  if(k==="#+="){ kbMode="sym"; kbDraw(); return; }
+  if(k==="ABC"){ kbMode="abc"; kbDraw(); return; }
+  if(k==="done"){ npSet(null); return; }
+  if(k==="space"){ v+=" "; el.value=v; if(kbMode!=="abc"){ kbMode="abc"; kbDraw(); } return; }
+  const ch=(kbMode==="abc"&&kbShift)?k.toUpperCase():k;
+  el.value=(v+ch).slice(0,80);
+  if(kbMode==="abc"&&kbShift){ kbShift=false; kbDraw(); }
+}
+(function(){
+  const K=$("tkbd"); let rep=null, repT=null;
+  const stop=()=>{ clearTimeout(repT); clearInterval(rep); repT=rep=null; K.querySelectorAll(".kk.press").forEach(x=>x.classList.remove("press")); };
+  K.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    const b=e.target.closest(".kk"); if(!b) return;
+    b.classList.add("press");
+    const k=b.dataset.k; kbType(k);
+    if(k==="⌫"){ repT=setTimeout(()=>{ rep=setInterval(()=>kbType("⌫"),70); },400); }
+  });
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>K.addEventListener(ev,stop));
+})();
 $("npad").addEventListener("pointerdown",e=>e.preventDefault());
 $("npad").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
   if(!npTarget) return;
