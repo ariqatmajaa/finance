@@ -987,6 +987,14 @@ body.editing.docked:not(.kbopen) .wrap{padding-bottom:calc(var(--dockh,300px) + 
 .kpop{position:fixed;z-index:80;transform:translate(-50%,-100%);margin-top:-6px;min-width:44px;height:54px;padding:0 8px;border-radius:12px;background:var(--kbkey);color:var(--kbink);font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;font-size:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.35);pointer-events:none}
 .kpop[hidden]{display:none}
 .sheet #note{caret-color:var(--accent);-webkit-user-select:text;user-select:text;cursor:text}
+
+/* Kolom catatan buatan sendiri */
+.sheet .notef{height:48px;display:flex;align-items:center;overflow:hidden;white-space:pre;font-family:var(--f-display);font-size:16px;font-weight:600;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);box-sizing:border-box;width:100%;cursor:text;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.sheet .notef.npact{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.notef .nph{color:var(--muted);font-weight:500;opacity:.8}
+.notef .nsel{background:color-mix(in srgb,var(--accent) 35%,transparent);border-radius:3px}
+.ncaret{display:inline-block;width:2px;height:22px;margin:0 -1px;background:var(--accent);border-radius:1px;flex:none;animation:nblink 1.05s steps(1,end) infinite}
+@keyframes nblink{0%,50%{opacity:1}50.01%,100%{opacity:0}}
 </style>
 </head>
 <body>
@@ -1158,7 +1166,7 @@ body.editing.docked:not(.kbopen) .wrap{padding-bottom:calc(var(--dockh,300px) + 
           <input id="lot" class="num" inputmode="none" readonly value="1">
         </label>
         <label class="notelbl">
-          <input id="note" placeholder="Add a note" aria-label="Note" readonly inputmode="none" autocomplete="off">
+          <input id="note" type="hidden"><div id="noteF" class="notef" role="textbox" aria-label="Note"></div>
         </label>
         <label class="datelbl">
           <span class="datebox"><span id="dateText">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none"></rect><path d="M3 10h18M8 3v4M16 3v4" fill="none"></path></svg><input id="date" type="date" required aria-label="Tanggal"></span>
@@ -1549,7 +1557,8 @@ function npSet(t){
   ["amt","lot","note"].forEach(id=>$(id).classList.toggle("npact", t===id));
   $("npad").hidden=!(t==="amt"||t==="lot");
   $("tkbd").hidden=t!=="note";
-  if(t==="note"){ kbMode="abc"; kbShift=false; kbDraw(); }
+  if(t==="note"){ kbMode="abc"; kbShift=false; kbDraw(); nSel=null; nC=$("note").value.length; }
+  noteRender();
   if(t && t!=="note" && document.activeElement && document.activeElement.blur && document.activeElement!==document.body) document.activeElement.blur();
   dockPad();
 }
@@ -1558,10 +1567,64 @@ function npSet(t){
   el.addEventListener("pointerdown",e=>{ e.preventDefault(); npSet(id); });
   el.addEventListener("focus",()=>{ el.blur(); npSet(id); });
 });
-// catatan: boleh fokus (tanpa keyboard iPhone) supaya bisa pilih/blok teks dan pindah kursor
-$("note").addEventListener("pointerdown",()=>{ if(npTarget!=="note") npSet("note"); });
-$("note").addEventListener("focus",()=>{ if(npTarget!=="note") npSet("note"); });
-$("note").addEventListener("dblclick",e=>{ e.preventDefault(); const n=$("note"); try{ n.focus({preventScroll:true}); n.setSelectionRange(0,n.value.length); }catch(_){} });
+// ===== Kolom catatan buatan sendiri: kursor berkedip, blok teks, tanpa saran isi otomatis iPhone
+var nC=0, nSel=null;
+(function(){
+  const el=$("note"), d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
+  Object.defineProperty(el,"value",{configurable:true,get(){return d.get.call(this);},set(v){ d.set.call(this,v); nC=String(v).length; nSel=null; noteRender(); }});
+  el._raw=v=>d.set.call(el,v);
+})();
+function noteRender(){
+  const F=$("noteF"); if(!F) return;
+  const v=$("note").value, on=npTarget==="note";
+  const sp=(t,o,c)=>'<span data-o="'+o+'"'+(c?' class="'+c+'"':'')+'>'+esc(t)+'</span>';
+  let h;
+  if(!v) h=(on?'<i class="ncaret"></i>':'')+'<span class="nph">Add a note</span>';
+  else if(nSel) h=sp(v.slice(0,nSel[0]),0)+sp(v.slice(nSel[0],nSel[1]),nSel[0],"nsel")+sp(v.slice(nSel[1]),nSel[1]);
+  else h=sp(v.slice(0,nC),0)+(on?'<i class="ncaret"></i>':'')+sp(v.slice(nC),nC);
+  F.innerHTML=h; F.classList.toggle("npact",on);
+  const c=F.querySelector(".ncaret,.nsel");
+  if(c){ const l=c.offsetLeft, w=F.clientWidth; if(l-F.scrollLeft>w-20) F.scrollLeft=l-w+28; else if(l<F.scrollLeft+10) F.scrollLeft=Math.max(0,l-28); }
+}
+function noteOffset(x,y){
+  const F=$("noteF"), v=$("note").value; if(!v) return 0;
+  let best=v.length, bd=1e9;
+  // ukur posisi tiap huruf
+  const r=document.createRange();
+  F.querySelectorAll("span[data-o]").forEach(sp=>{
+    const tn=sp.firstChild, o=+sp.dataset.o; if(!tn) return;
+    for(let i=0;i<=tn.length;i++){
+      r.setStart(tn,i); r.setEnd(tn,i); const rc=r.getBoundingClientRect(); const dd=Math.abs(rc.left-x);
+      if(dd<bd){ bd=dd; best=o+i; }
+    }
+  });
+  return best;
+}
+(function(){
+  const F=$("noteF"); let lastTap=0, hold=null, selecting=false, anchor=0, down=null;
+  const isWord=ch=>/[^\s]/.test(ch);
+  F.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    if(npTarget!=="note") npSet("note");
+    try{F.setPointerCapture(e.pointerId);}catch(_){}
+    const off=noteOffset(e.clientX,e.clientY), now=Date.now(), v=$("note").value;
+    down={x:e.clientX,y:e.clientY,off};
+    if(now-lastTap<320 && v){ // ketuk dua kali: blok semua
+      nSel=[0,v.length]; noteRender(); lastTap=0; down=null; return;
+    }
+    lastTap=now; selecting=false; anchor=off;
+    clearTimeout(hold);
+    hold=setTimeout(()=>{ if(!down||!v) return; selecting=true; let a=off,b=off; while(a>0&&isWord(v[a-1]))a--; while(b<v.length&&isWord(v[b]))b++; if(a===b){a=0;b=v.length;} nSel=[a,b]; anchor=a; noteRender(); },380);
+  });
+  F.addEventListener("pointermove",e=>{
+    if(!down) return;
+    if(selecting){ const o=noteOffset(e.clientX,e.clientY); const a=Math.min(anchor,o), b=Math.max(anchor,o); nSel = a===b?null:[a,b]; if(!nSel) nC=o; noteRender(); }
+    else if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>8) clearTimeout(hold);
+  });
+  const up=()=>{ clearTimeout(hold); if(down&&!selecting){ nSel=null; nC=down.off; noteRender(); } down=null; selecting=false; };
+  F.addEventListener("pointerup",up); F.addEventListener("pointercancel",up);
+  F.addEventListener("contextmenu",e=>e.preventDefault());
+})();
 // ===== Keyboard huruf ala iPhone (ukuran sama dengan tombol angka)
 var kbMode="abc", kbShift=false;
 const KB={
@@ -1589,13 +1652,12 @@ function kbDraw(){
     K.appendChild(r);
   });
 }
-function kbSel(){ const el=$("note"); let a=el.selectionStart, b=el.selectionEnd; if(a==null||document.activeElement!==el){ a=b=el.value.length; } return [a,b]; }
+function kbSel(){ const v=$("note").value; if(nSel) return [nSel[0],nSel[1]]; const c=Math.min(nC,v.length); return [c,c]; }
 function kbPut(txt,del){
   const el=$("note"), v=el.value; let [a,b]=kbSel();
-  if(del){ if(a===b){ if(a===0) return; a--; } }
+  if(del && a===b){ if(a===0) return; a--; }
   const nv=(v.slice(0,a)+(txt||"")+v.slice(b)).slice(0,80);
-  el.value=nv; const p=Math.min(nv.length,a+(txt||"").length);
-  try{ if(document.activeElement===el) el.setSelectionRange(p,p); else { el.focus({preventScroll:true}); el.setSelectionRange(p,p); } }catch(_){}
+  el._raw(nv); nC=Math.min(nv.length,a+(txt||"").length); nSel=null; noteRender();
 }
 function kbCase(){
   $("tkbd").querySelectorAll(".kk:not(.kfn)").forEach(b=>{ const k=b.dataset.k; b.textContent=(kbMode==="abc"&&kbShift)?k.toUpperCase():k; });
@@ -1607,7 +1669,7 @@ function kbType(k){
   if(k==="123"){ kbMode="num"; kbDraw(); return; }
   if(k==="#+="){ kbMode="sym"; kbDraw(); return; }
   if(k==="ABC"){ kbMode="abc"; kbDraw(); return; }
-  if(k==="done"){ try{$("note").blur();}catch(_){} npSet(null); return; }
+  if(k==="done"){ npSet(null); return; }
   if(k==="space"){ kbPut(" "); return; }
   kbPut((kbMode==="abc"&&kbShift)?k.toUpperCase():k);
   if(kbMode==="abc"&&kbShift){ kbShift=false; kbCase(); }
