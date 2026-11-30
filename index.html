@@ -995,6 +995,9 @@ body.editing.docked:not(.kbopen) .wrap{padding-bottom:calc(var(--dockh,300px) + 
 .notef .nsel{background:color-mix(in srgb,var(--accent) 35%,transparent);border-radius:3px}
 .ncaret{display:inline-block;width:2px;height:22px;margin:0 -1px;background:var(--accent);border-radius:1px;flex:none;animation:nblink 1.05s steps(1,end) infinite}
 @keyframes nblink{0%,50%{opacity:1}50.01%,100%{opacity:0}}
+
+html,body{touch-action:manipulation}
+.notef,.notef *{touch-action:manipulation}
 </style>
 </head>
 <body>
@@ -1624,6 +1627,8 @@ function noteOffset(x,y){
   const up=()=>{ clearTimeout(hold); if(down&&!selecting){ nSel=null; nC=down.off; noteRender(); } down=null; selecting=false; };
   F.addEventListener("pointerup",up); F.addEventListener("pointercancel",up);
   F.addEventListener("contextmenu",e=>e.preventDefault());
+  // cegah zoom ketuk-dua-kali iPhone di kolom catatan & keyboard
+  [F,$("tkbd")].forEach(el=>el.addEventListener("touchend",e=>{ if(e.cancelable) e.preventDefault(); },{passive:false}));
 })();
 // ===== Keyboard huruf ala iPhone (ukuran sama dengan tombol angka)
 var kbMode="abc", kbShift=false;
