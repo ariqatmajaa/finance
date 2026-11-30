@@ -982,6 +982,11 @@ body.editing.docked:not(.kbopen) .wrap{padding-bottom:calc(var(--dockh,300px) + 
 :root[data-theme="dark"]{--kbfn:#2c2d30}
 .sheet #note.npact{border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--accent-soft)}
 .sheet #note{cursor:pointer;caret-color:transparent}
+
+.kk{transition:none;touch-action:none}
+.kpop{position:fixed;z-index:80;transform:translate(-50%,-100%);margin-top:-6px;min-width:44px;height:54px;padding:0 8px;border-radius:12px;background:var(--kbkey);color:var(--kbink);font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;font-size:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.35);pointer-events:none}
+.kpop[hidden]{display:none}
+.sheet #note{caret-color:var(--accent);-webkit-user-select:text;user-select:text;cursor:text}
 </style>
 </head>
 <body>
@@ -1544,8 +1549,8 @@ function npSet(t){
   ["amt","lot","note"].forEach(id=>$(id).classList.toggle("npact", t===id));
   $("npad").hidden=!(t==="amt"||t==="lot");
   $("tkbd").hidden=t!=="note";
-  if(t==="note"){ kbMode="abc"; kbShift=!$("note").value; kbDraw(); }
-  if(t && document.activeElement && document.activeElement.blur && document.activeElement!==document.body) document.activeElement.blur();
+  if(t==="note"){ kbMode="abc"; kbShift=false; kbDraw(); }
+  if(t && t!=="note" && document.activeElement && document.activeElement.blur && document.activeElement!==document.body) document.activeElement.blur();
   dockPad();
 }
 ["amt","lot"].forEach(id=>{
@@ -1553,8 +1558,10 @@ function npSet(t){
   el.addEventListener("pointerdown",e=>{ e.preventDefault(); npSet(id); });
   el.addEventListener("focus",()=>{ el.blur(); npSet(id); });
 });
-$("note").addEventListener("pointerdown",e=>{ e.preventDefault(); npSet("note"); });
-$("note").addEventListener("focus",()=>{ $("note").blur(); npSet("note"); });
+// catatan: boleh fokus (tanpa keyboard iPhone) supaya bisa pilih/blok teks dan pindah kursor
+$("note").addEventListener("pointerdown",()=>{ if(npTarget!=="note") npSet("note"); });
+$("note").addEventListener("focus",()=>{ if(npTarget!=="note") npSet("note"); });
+$("note").addEventListener("dblclick",e=>{ e.preventDefault(); const n=$("note"); try{ n.focus({preventScroll:true}); n.setSelectionRange(0,n.value.length); }catch(_){} });
 // ===== Keyboard huruf ala iPhone (ukuran sama dengan tombol angka)
 var kbMode="abc", kbShift=false;
 const KB={
@@ -1582,30 +1589,49 @@ function kbDraw(){
     K.appendChild(r);
   });
 }
+function kbSel(){ const el=$("note"); let a=el.selectionStart, b=el.selectionEnd; if(a==null||document.activeElement!==el){ a=b=el.value.length; } return [a,b]; }
+function kbPut(txt,del){
+  const el=$("note"), v=el.value; let [a,b]=kbSel();
+  if(del){ if(a===b){ if(a===0) return; a--; } }
+  const nv=(v.slice(0,a)+(txt||"")+v.slice(b)).slice(0,80);
+  el.value=nv; const p=Math.min(nv.length,a+(txt||"").length);
+  try{ if(document.activeElement===el) el.setSelectionRange(p,p); else { el.focus({preventScroll:true}); el.setSelectionRange(p,p); } }catch(_){}
+}
+function kbCase(){
+  $("tkbd").querySelectorAll(".kk:not(.kfn)").forEach(b=>{ const k=b.dataset.k; b.textContent=(kbMode==="abc"&&kbShift)?k.toUpperCase():k; });
+  const sh=$("tkbd").querySelector(".k-shift"); if(sh){ sh.classList.toggle("on",kbShift); const p=sh.querySelector("path"); if(p) p.setAttribute("fill",kbShift?"currentColor":"none"); }
+}
 function kbType(k){
-  const el=$("note"); let v=el.value;
-  if(k==="⌫"){ v=v.slice(0,-1); el.value=v; if(!v&&kbMode==="abc"&&!kbShift){ kbShift=true; kbDraw(); } return; }
-  if(k==="⇧"){ kbShift=!kbShift; kbDraw(); return; }
-  if(k==="123"){ kbMode = kbMode==="sym" ? "num" : "num"; kbDraw(); return; }
+  if(k==="⌫"){ kbPut("",true); return; }
+  if(k==="⇧"){ kbShift=!kbShift; kbCase(); return; }
+  if(k==="123"){ kbMode="num"; kbDraw(); return; }
   if(k==="#+="){ kbMode="sym"; kbDraw(); return; }
   if(k==="ABC"){ kbMode="abc"; kbDraw(); return; }
-  if(k==="done"){ npSet(null); return; }
-  if(k==="space"){ v+=" "; el.value=v; if(kbMode!=="abc"){ kbMode="abc"; kbDraw(); } return; }
-  const ch=(kbMode==="abc"&&kbShift)?k.toUpperCase():k;
-  el.value=(v+ch).slice(0,80);
-  if(kbMode==="abc"&&kbShift){ kbShift=false; kbDraw(); }
+  if(k==="done"){ try{$("note").blur();}catch(_){} npSet(null); return; }
+  if(k==="space"){ kbPut(" "); return; }
+  kbPut((kbMode==="abc"&&kbShift)?k.toUpperCase():k);
+  if(kbMode==="abc"&&kbShift){ kbShift=false; kbCase(); }
 }
 (function(){
-  const K=$("tkbd"); let rep=null, repT=null;
-  const stop=()=>{ clearTimeout(repT); clearInterval(rep); repT=rep=null; K.querySelectorAll(".kk.press").forEach(x=>x.classList.remove("press")); };
+  const K=$("tkbd"), act=new Map(); let rep=null, repT=null;
+  const pop=document.createElement("div"); pop.className="kpop"; pop.hidden=true; document.body.appendChild(pop);
+  const release=id=>{ const b=act.get(id); if(!b) return; act.delete(id); b.classList.remove("press"); if(b.dataset.k==="⌫"){ clearTimeout(repT); clearInterval(rep); repT=rep=null; } if(!act.size) pop.hidden=true; };
   K.addEventListener("pointerdown",e=>{
     e.preventDefault();
     const b=e.target.closest(".kk"); if(!b) return;
-    b.classList.add("press");
-    const k=b.dataset.k; kbType(k);
-    if(k==="⌫"){ repT=setTimeout(()=>{ rep=setInterval(()=>kbType("⌫"),70); },400); }
+    // jari sebelumnya yang belum terangkat dianggap selesai (mengetik cepat)
+    [...act.keys()].forEach(release);
+    act.set(e.pointerId,b); b.classList.add("press");
+    const k=b.dataset.k;
+    if(!b.classList.contains("kfn")){
+      const r=b.getBoundingClientRect(); pop.textContent=b.textContent;
+      pop.style.left=(r.left+r.width/2)+"px"; pop.style.top=(r.top)+"px"; pop.hidden=false;
+    } else pop.hidden=true;
+    kbType(k);
+    if(k==="⌫"){ repT=setTimeout(()=>{ rep=setInterval(()=>kbType("⌫"),65); },380); }
   });
-  ["pointerup","pointercancel","pointerleave"].forEach(ev=>K.addEventListener(ev,stop));
+  ["pointerup","pointercancel"].forEach(ev=>K.addEventListener(ev,e=>release(e.pointerId)));
+  K.addEventListener("pointerleave",e=>release(e.pointerId));
 })();
 $("npad").addEventListener("pointerdown",e=>e.preventDefault());
 $("npad").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
