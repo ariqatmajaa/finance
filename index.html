@@ -1818,9 +1818,10 @@ function renderData(mk, txs, by, spend, save, extra, pre){
   b.appendChild(bs);
   const pdays = periodDays(bY,bM-1), tIdx = pdays.indexOf(todayStr());
   const lastI = tIdx>=0 ? tIdx : (pdays[0]>todayStr() ? -1 : pdays.length-1);
-  const GRPS=[["Fleksibel","Flexible"],["Tetap","Fixed"]];
+  const GRPS=[["Fleksibel","Flexible"],["Tetap","Fixed"],["Tabungan","Invest"]];
   GRPS.forEach(([g,title])=>{
-    const cats = CATS.filter(c=>c.grp===g && !c.save && !c.income && (c.budget>0 || (by[c.id]||0)>0));
+    const inv = g==="Tabungan";
+    const cats = CATS.filter(c=>(inv ? c.save : (c.grp===g && !c.save && !c.income)) && (c.budget>0 || (by[c.id]||0)>0));
     if(!cats.length) return;
     const sec=document.createElement("div"); sec.className="sec";
     const h=document.createElement("h2"); h.className="bsub"; h.textContent=title; sec.appendChild(h);
@@ -1828,7 +1829,8 @@ function renderData(mk, txs, by, spend, save, extra, pre){
     cats.forEach(c=>{
       const used=by[c.id]||0;
       const pct = c.budget ? used/c.budget*100 : 0;
-      const tone = !c.budget ? "ok" : pct>=100 ? "bad" : pct>=90 ? "warn" : "ok";
+      // invest: makin penuh makin bagus, jadi selalu hijau
+      const tone = inv || !c.budget ? "ok" : pct>=100 ? "bad" : pct>=90 ? "warn" : "ok";
       // kumulatif per hari untuk garis kecil
       const per={}; txs.forEach(t=>{ if(t.cat===c.id) per[t.date]=(per[t.date]||0)+t.amount; });
       let acc=0; const cum=pdays.map((d,i)=>{ acc+=per[d]||0; return i<=lastI?acc:null; }).filter(v=>v!==null);
