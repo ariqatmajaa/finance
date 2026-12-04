@@ -1060,10 +1060,10 @@ html,body{touch-action:manipulation}
     <button id="next" aria-label="Next period" hidden>›</button>
     </div>
     <div class="sec">
-      <div class="shead"><h2>Spending overview</h2><div class="hnav"><button type="button" class="harr" id="hPrev" aria-label="Previous chart">‹</button><div class="sdots" id="hDots"><button type="button" class="on" aria-label="Daily chart"></button><button type="button" aria-label="By parent category"></button></div><button type="button" class="harr" id="hNext" aria-label="Next chart">›</button></div></div>
+      <div class="shead"><h2>Spending overview</h2><div class="hnav"><button type="button" class="harr" id="hPrev" aria-label="Previous chart">‹</button><div class="sdots" id="hDots"><button type="button" class="on" aria-label="By parent category"></button><button type="button" aria-label="Daily chart"></button></div><button type="button" class="harr" id="hNext" aria-label="Next chart">›</button></div></div>
       <div class="hslides" id="hSlides"><div class="htrack" id="hTrack">
-        <div class="hslide"><div class="card" id="dailyCard"></div></div>
         <div class="hslide"><div class="card" id="pieCard"></div></div>
+        <div class="hslide"><div class="card" id="dailyCard"></div></div>
       </div></div>
       <div class="card dayd" id="dayDetail" hidden></div>
       <div class="card dayd" id="pieDetail" hidden></div>
@@ -2543,7 +2543,7 @@ function renderPie(items, spend){
     <circle cx="110" cy="110" r="${R}" fill="none" stroke="var(--track)" stroke-width="22"></circle>${segs}${badges}
     <text x="110" y="104" text-anchor="middle" class="pcl"></text><text x="110" y="126" text-anchor="middle" class="pcv num"></text><text x="110" y="144" text-anchor="middle" class="pcl pcp"></text>
    </svg></div>`;
-  const PD=$("pieDetail"); PD.innerHTML='<div class="ddh"><b></b><span class="num"></span></div><div class="plist"></div>'; PD.hidden=(_hSlide||0)!==1;
+  const PD=$("pieDetail"); PD.innerHTML='<div class="ddh"><b></b><span class="num"></span></div><div class="plist"></div>'; PD.hidden=(_hSlide||0)!==0;
   const svg=P.querySelector("svg"), segEls=[...svg.querySelectorAll(".seg")], [tl,tv,tp]=svg.querySelectorAll("text"), list=PD.querySelector(".plist"), ph=PD.querySelector(".ddh");
   const draw=()=>{
     const i=groups.findIndex(g=>g.id===pieSel);
@@ -2571,7 +2571,7 @@ function renderPie(items, spend){
 function showDay(d, txs){
   const B=$("dayDetail"), list=txs.filter(t=>t.date===d && !isIncome(t) && !isSave(t)).sort((a,b)=>b.amount-a.amount);
   const tot=list.reduce((a,t)=>a+t.amount,0);
-  B.hidden = (_hSlide||0)!==0;
+  B.hidden = (_hSlide||0)!==1;
   B.innerHTML='<div class="ddh"><b></b><span class="num">'+rp(tot)+'</span></div>'+(list.length?'':'<div class="ddn">No spending on this day.</div>');
   B.querySelector("b").textContent=dayLabel(d);
   list.forEach(t=>{ const r=document.createElement("div"); r.className="ddr";
@@ -2586,7 +2586,7 @@ var _hSlide=0;
   const pos=(dx,anim)=>{ T.style.transition=anim?"transform .38s cubic-bezier(.22,.8,.24,1)":"none"; T.style.transform="translate3d("+(-_hSlide*(w()+GAP)+dx)+"px,0,0)"; };
   const fit=()=>{ S.style.height=""; };
   window.fitSlides=fit;
-  const go=i=>{ i=Math.max(0,Math.min(slides.length-1,i)); _hSlide=i; pos(0,true); dots.forEach((d,k)=>d.classList.toggle("on",k===i)); $("hPrev").disabled=i===0; $("hNext").disabled=i===slides.length-1; const dd=$("dayDetail"); if(dd.innerHTML) dd.hidden=i!==0; const pd=$("pieDetail"); if(pd.innerHTML) pd.hidden=i!==1; fit(); };
+  const go=i=>{ i=Math.max(0,Math.min(slides.length-1,i)); _hSlide=i; pos(0,true); dots.forEach((d,k)=>d.classList.toggle("on",k===i)); $("hPrev").disabled=i===0; $("hNext").disabled=i===slides.length-1; const dd=$("dayDetail"); if(dd.innerHTML) dd.hidden=i!==1; const pd=$("pieDetail"); if(pd.innerHTML) pd.hidden=i!==0; fit(); };
   dots.forEach((d,k)=>d.onclick=()=>go(k));
   $("hPrev").onclick=()=>go(_hSlide-1); $("hNext").onclick=()=>go(_hSlide+1);
   slides.forEach(sl=>new ResizeObserver(fit).observe(sl));
