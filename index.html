@@ -998,6 +998,8 @@ body.editing.docked:not(.kbopen) .wrap{padding-bottom:calc(var(--dockh,300px) + 
 
 html,body{touch-action:manipulation}
 .notef,.notef *{touch-action:manipulation}
+
+.bsum.isum{margin-top:6px}
 </style>
 </head>
 <body>
@@ -1823,6 +1825,13 @@ function renderData(mk, txs, by, spend, save, extra, pre){
     const inv = g==="Tabungan";
     const cats = CATS.filter(c=>(inv ? c.save : (c.grp===g && !c.save && !c.income)) && (c.budget>0 || (by[c.id]||0)>0));
     if(!cats.length) return;
+    if(inv){
+      // ringkasan khusus invest, tepat di atas bagian Invest
+      const iTot=cats.reduce((a,c)=>a+(c.budget||0),0), iUsed=cats.reduce((a,c)=>a+(by[c.id]||0),0);
+      const is=document.createElement("div"); is.className="bsum isum";
+      is.innerHTML='<div class="bsr"><span>Spent</span><b class="num">'+rp(iUsed)+'</b></div><div class="bsr"><span>Budget</span><b class="num">'+rp(iTot)+'</b></div>';
+      b.appendChild(is);
+    }
     const sec=document.createElement("div"); sec.className="sec";
     const h=document.createElement("h2"); h.className="bsub"; h.textContent=title; sec.appendChild(h);
     const grid=document.createElement("div"); grid.className="bgrid"; sec.appendChild(grid);
