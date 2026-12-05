@@ -849,7 +849,7 @@ body.kbopen.docked .wrap{padding-bottom:calc(var(--dockh,300px) + 16px)!importan
 .npad .kdel:active{background:var(--kbkey)}
 .npad .kdel svg{width:26px;height:26px}
 .sheet #amt.npact,.sheet #lot.npact{border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--accent-soft);caret-color:transparent}
-.sheet #amt,.sheet #lot{cursor:pointer}
+
 .sheet #amt,.sheet #lot{text-align:right}
 
 /* Tab Add: menu bawah tetap tampil */
@@ -1165,10 +1165,10 @@ html,body{touch-action:manipulation}
       </div>
       <form id="f" autocomplete="off">
         <label class="full">
-          <input id="amt" class="num amtbig" inputmode="none" readonly placeholder="Amount (Rp)" aria-label="Amount (Rp)">
+          <input id="amt" class="num amtbig" inputmode="numeric" placeholder="Amount (Rp)" aria-label="Amount (Rp)" autocomplete="off">
         </label>
         <label id="lotWrap" class="full" hidden>Lots
-          <input id="lot" class="num" inputmode="none" readonly value="1">
+          <input id="lot" class="num" type="number" inputmode="numeric" min="0" step="1" value="1">
         </label>
         <label class="notelbl">
           <input id="note" placeholder="Add a note" aria-label="Note" autocomplete="off">
@@ -1523,8 +1523,9 @@ function openSheet(id){
   $("save").disabled = !db;
   markSel(); dockPad();
   // fokus langsung di dalam ketukan supaya keyboard tetap muncul walau pindah kategori
-  if(wasOpen && document.activeElement===$("note")){ npSet(null); }
-  else npSet(wasOpen && npTarget==="lot" && c.lots ? "lot" : "amt");
+  npSet(null);
+  const keep = wasOpen && document.activeElement && ["note","lot","amt"].includes(document.activeElement.id) && !document.activeElement.closest("[hidden]");
+  if(!keep){ try{ $("amt").focus({preventScroll:true}); }catch(e){ try{$("amt").focus();}catch(_){} } }
 }
 let _lastField=null;
 ["amt","note","lot"].forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener("focus",()=>{ _lastField=el; }); });
@@ -1568,10 +1569,10 @@ function npSet(t){
   if(t && t!=="note" && document.activeElement && document.activeElement.blur && document.activeElement!==document.body) document.activeElement.blur();
   dockPad();
 }
-["amt","lot"].forEach(id=>{
-  const el=$(id);
-  el.addEventListener("pointerdown",e=>{ e.preventDefault(); npSet(id); });
-  el.addEventListener("focus",()=>{ el.blur(); npSet(id); });
+// semua kolom pakai keyboard bawaan iPhone; nominal diberi titik ribuan saat diketik
+$("amt").addEventListener("input",()=>{
+  const el=$("amt"), d=el.value.replace(/\D/g,"").replace(/^0+(?=\d)/,"").slice(0,12);
+  el.value = d ? Number(d).toLocaleString("id-ID") : "";
 });
 // ===== Kolom catatan buatan sendiri: kursor berkedip, blok teks, tanpa saran isi otomatis iPhone
 var nC=0, nSel=null;
@@ -2627,7 +2628,8 @@ function openEdit(t){
   $("sMsg").textContent=""; $("save").textContent="Update"; $("save").disabled=!db;
   $("sForm").hidden=false; $("sDone").hidden=true;
   document.body.classList.add("editing");
-  $("sheet").hidden=false; npSet("amt"); dockPad();
+  $("sheet").hidden=false; npSet(null); dockPad();
+  try{ $("amt").focus({preventScroll:true}); }catch(e){}
 }
 </script>
 
