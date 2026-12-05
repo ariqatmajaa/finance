@@ -1171,7 +1171,7 @@ html,body{touch-action:manipulation}
           <input id="lot" class="num" inputmode="none" readonly value="1">
         </label>
         <label class="notelbl">
-          <input id="note" type="hidden"><div id="noteF" class="notef" role="textbox" aria-label="Note"></div>
+          <input id="note" placeholder="Add a note" aria-label="Note" autocomplete="off">
         </label>
         <label class="datelbl">
           <span class="datebox"><span id="dateText">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none"></rect><path d="M3 10h18M8 3v4M16 3v4" fill="none"></path></svg><input id="date" type="date" required aria-label="Tanggal"></span>
@@ -1523,7 +1523,7 @@ function openSheet(id){
   $("save").disabled = !db;
   markSel(); dockPad();
   // fokus langsung di dalam ketukan supaya keyboard tetap muncul walau pindah kategori
-  if(wasOpen && npTarget==="note"){ npSet("note"); }
+  if(wasOpen && document.activeElement===$("note")){ npSet(null); }
   else npSet(wasOpen && npTarget==="lot" && c.lots ? "lot" : "amt");
 }
 let _lastField=null;
@@ -1560,7 +1560,8 @@ let npTarget=null;
 function npSet(t){
   npTarget=t;
   ["amt","lot","note"].forEach(id=>$(id).classList.toggle("npact", t===id));
-  $("npad").hidden=!(t==="amt"||t==="lot");
+  const showNp=(t==="amt"||t==="lot"); if(showNp && $("npad").hidden) window._npShown=Date.now();
+  $("npad").hidden=!showNp;
   $("tkbd").hidden=t!=="note";
   if(t==="note"){ kbMode="abc"; kbShift=false; kbDraw(); nSel=null; nC=$("note").value.length; }
   noteRender();
@@ -1574,11 +1575,7 @@ function npSet(t){
 });
 // ===== Kolom catatan buatan sendiri: kursor berkedip, blok teks, tanpa saran isi otomatis iPhone
 var nC=0, nSel=null;
-(function(){
-  const el=$("note"), d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
-  Object.defineProperty(el,"value",{configurable:true,get(){return d.get.call(this);},set(v){ d.set.call(this,v); nC=String(v).length; nSel=null; noteRender(); }});
-  el._raw=v=>d.set.call(el,v);
-})();
+
 function noteRender(){
   const F=$("noteF"); if(!F) return;
   const v=$("note").value, on=npTarget==="note";
@@ -1605,33 +1602,8 @@ function noteOffset(x,y){
   });
   return best;
 }
-(function(){
-  const F=$("noteF"); let lastTap=0, hold=null, selecting=false, anchor=0, down=null;
-  const isWord=ch=>/[^\s]/.test(ch);
-  F.addEventListener("pointerdown",e=>{
-    e.preventDefault();
-    if(npTarget!=="note") npSet("note");
-    try{F.setPointerCapture(e.pointerId);}catch(_){}
-    const off=noteOffset(e.clientX,e.clientY), now=Date.now(), v=$("note").value;
-    down={x:e.clientX,y:e.clientY,off};
-    if(now-lastTap<320 && v){ // ketuk dua kali: blok semua
-      nSel=[0,v.length]; noteRender(); lastTap=0; down=null; return;
-    }
-    lastTap=now; selecting=false; anchor=off;
-    clearTimeout(hold);
-    hold=setTimeout(()=>{ if(!down||!v) return; selecting=true; let a=off,b=off; while(a>0&&isWord(v[a-1]))a--; while(b<v.length&&isWord(v[b]))b++; if(a===b){a=0;b=v.length;} nSel=[a,b]; anchor=a; noteRender(); },380);
-  });
-  F.addEventListener("pointermove",e=>{
-    if(!down) return;
-    if(selecting){ const o=noteOffset(e.clientX,e.clientY); const a=Math.min(anchor,o), b=Math.max(anchor,o); nSel = a===b?null:[a,b]; if(!nSel) nC=o; noteRender(); }
-    else if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>8) clearTimeout(hold);
-  });
-  const up=()=>{ clearTimeout(hold); if(down&&!selecting){ nSel=null; nC=down.off; noteRender(); } down=null; selecting=false; };
-  F.addEventListener("pointerup",up); F.addEventListener("pointercancel",up);
-  F.addEventListener("contextmenu",e=>e.preventDefault());
-  // cegah zoom ketuk-dua-kali iPhone di kolom catatan & keyboard
-  [F,$("tkbd")].forEach(el=>el.addEventListener("touchend",e=>{ if(e.cancelable) e.preventDefault(); },{passive:false}));
-})();
+// catatan pakai keyboard bawaan iPhone: sembunyikan tombol angka saat diketik
+$("note").addEventListener("focus",()=>{ if(npTarget) npSet(null); });
 // ===== Keyboard huruf ala iPhone (ukuran sama dengan tombol angka)
 var kbMode="abc", kbShift=false;
 const KB={
@@ -1705,6 +1677,8 @@ function kbType(k){
 $("npad").addEventListener("pointerdown",e=>e.preventDefault());
 $("npad").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
   if(!npTarget) return;
+  // abaikan ketukan yang "tembus" saat keypad baru saja muncul
+  if(Date.now()-(window._npShown||0)<300) return;
   const el=$(npTarget), k=b.dataset.k, max=npTarget==="amt"?12:4;
   let d=el.value.replace(/\D/g,"");
   if(npTarget==="lot" && el.dataset.fresh!=="0"){ d=""; el.dataset.fresh="0"; }
