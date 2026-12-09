@@ -5,7 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#f3f5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
-<script>try{var t=localStorage.getItem("fa_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<script>var FA_THEMES={
+ green:{n:"Green"},
+ blue:{n:"Blue",h:212,s:"85%"}, indigo:{n:"Indigo",h:240,s:"75%"}, purple:{n:"Purple",h:272,s:"70%"},
+ pink:{n:"Pink",h:330,s:"78%"}, red:{n:"Red",h:4,s:"80%"}, orange:{n:"Orange",h:26,s:"90%"},
+ gold:{n:"Gold",h:44,s:"92%"}, teal:{n:"Teal",h:174,s:"70%"},
+ aurora:{n:"Aurora",h:160,s:"72%",a:["#2ee6a6","#3aa8ff","#9b6bff"]},
+ sunset:{n:"Sunset",h:18,s:"92%",a:["#ff8a3d","#ff4f8b","#a86bff"]},
+ ocean:{n:"Ocean",h:200,s:"88%",a:["#36c2ff","#2f6bff","#2ee6d0"]}
+};
+function faApplyAccent(id){
+  var r=document.documentElement, t=FA_THEMES[id]||FA_THEMES.green;
+  r.classList.remove("acc","accanim");
+  ["--ah","--as","--b1","--b2","--b3"].forEach(function(k){ r.style.removeProperty(k); });
+  if(t.h==null) return;
+  r.classList.add("acc"); r.style.setProperty("--ah",t.h); r.style.setProperty("--as",t.s);
+  if(t.a){ r.classList.add("accanim"); r.style.setProperty("--b1",t.a[0]); r.style.setProperty("--b2",t.a[1]); r.style.setProperty("--b3",t.a[2]); }
+}
+try{ faApplyAccent(localStorage.getItem("fa_accent")||"green"); }catch(e){}
+try{var t=localStorage.getItem("fa_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -1007,6 +1025,31 @@ html,body{touch-action:manipulation}
 @keyframes fabin{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
 body.setdirty #p-settings{padding-bottom:84px}
 @media (min-width:640px){.setfab{left:50%;right:auto;width:560px;transform:translateX(-50%)}@keyframes fabin{from{opacity:0}to{opacity:1}}}
+
+/* ===== Warna tema pilihan sendiri ===== */
+:root.acc{--accent:hsl(var(--ah) var(--as) 38%);--accent-soft:hsl(var(--ah) var(--as) 38% / .12);--accent-ink:#ffffff;--glow:hsl(var(--ah) var(--as) 45% / .16)}
+@media (prefers-color-scheme:dark){:root.acc:not([data-theme="light"]){--accent:hsl(var(--ah) var(--as) 64%);--accent-soft:hsl(var(--ah) var(--as) 64% / .13);--accent-ink:#0a0c0b;--glow:hsl(var(--ah) calc(var(--as) * .7) 45% / .38)}}
+:root.acc[data-theme="dark"]{--accent:hsl(var(--ah) var(--as) 64%);--accent-soft:hsl(var(--ah) var(--as) 64% / .13);--accent-ink:#0a0c0b;--glow:hsl(var(--ah) calc(var(--as) * .7) 45% / .38)}
+/* versi animasi: cahaya latar bergerak pelan (hanya transform, tetap ringan) */
+:root.accanim body::before{content:"";position:fixed;inset:-35%;z-index:-1;pointer-events:none;
+  background:radial-gradient(28% 24% at 30% 22%,var(--b1),transparent 70%),radial-gradient(26% 24% at 72% 30%,var(--b2),transparent 70%),radial-gradient(32% 28% at 50% 62%,var(--b3),transparent 70%);
+  filter:blur(40px);opacity:.42;will-change:transform;animation:faDrift 18s ease-in-out infinite alternate}
+@media (prefers-color-scheme:light){:root.accanim:not([data-theme="dark"]) body::before{opacity:.22}}
+:root.accanim[data-theme="light"] body::before{opacity:.22}
+@keyframes faDrift{0%{transform:translate3d(-6%,-4%,0) rotate(0deg) scale(1)}50%{transform:translate3d(6%,3%,0) rotate(25deg) scale(1.12)}100%{transform:translate3d(-2%,7%,0) rotate(-18deg) scale(1.04)}}
+@media (prefers-reduced-motion:reduce){:root.accanim body::before{animation:none}}
+.thpick{padding:14px 14px 16px}
+.thsub{font-size:12px;font-weight:600;color:var(--muted);margin:2px 2px 10px}
+.thgrid + .thsub{margin-top:16px}
+.thgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 6px}
+.thsw{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;font:inherit;color:var(--muted);cursor:pointer;padding:0}
+.thdot{width:40px;height:40px;border-radius:50%;box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--line);transition:transform .15s}
+.thdot.anim{animation:faSpin 6s linear infinite}
+@keyframes faSpin{to{transform:rotate(360deg)}}
+.thsw.on .thdot{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--accent)}
+.thsw.on .thn{color:var(--ink);font-weight:700}
+.thn{font-size:11.5px;white-space:nowrap}
+.thsw:active .thdot{transform:scale(.92)}
 </style>
 </head>
 <body>
@@ -1115,6 +1158,10 @@ body.setdirty #p-settings{padding-bottom:84px}
         <label>Salary per month (Rp)<input id="setGaji" class="num" inputmode="numeric" placeholder="0"></label>
         <label>Payday (date, 1–28)<input id="setPayday" class="num" inputmode="numeric" placeholder="1" maxlength="2"></label>
       </div>
+    </div>
+    <div class="sec">
+      <h2>Theme colour</h2>
+      <div class="card thpick" id="thPick"></div>
     </div>
     <div class="sec">
       <h2>Parent categories</h2>
@@ -2659,6 +2706,21 @@ function openEdit(t){
   $("sheet").hidden=false; npSet(null); dockPad();
   try{ $("amt").focus({preventScroll:true}); }catch(e){}
 }
+
+// ===== Pilih warna tema (tersimpan di HP ini saja)
+function drawThemes(){
+  const box=$("thPick"); let cur="green"; try{ cur=localStorage.getItem("fa_accent")||"green"; }catch(e){}
+  box.innerHTML='<div class="thsub">Colours</div><div class="thgrid" data-g="s"></div><div class="thsub">Animated</div><div class="thgrid" data-g="a"></div>';
+  Object.keys(FA_THEMES).forEach(id=>{
+    const t=FA_THEMES[id], b=document.createElement("button"); b.type="button"; b.className="thsw"+(id===cur?" on":"");
+    const bg = t.a ? "conic-gradient(from 200deg,"+t.a[0]+","+t.a[1]+","+t.a[2]+","+t.a[0]+")" : (t.h==null ? "#5be37d" : "hsl("+t.h+" "+t.s+" 58%)");
+    b.innerHTML='<span class="thdot'+(t.a?' anim':'')+'" style="background:'+bg+'"></span><span class="thn"></span>';
+    b.querySelector(".thn").textContent=t.n;
+    b.onclick=()=>{ try{ localStorage.setItem("fa_accent",id); }catch(e){} faApplyAccent(id); drawThemes(); };
+    box.querySelector('[data-g="'+(t.a?"a":"s")+'"]').appendChild(b);
+  });
+}
+drawThemes();
 </script>
 
 </body>
