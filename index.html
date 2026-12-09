@@ -1071,6 +1071,24 @@ body.setdirty #p-settings{padding-bottom:84px}
 .wseg button{font:inherit;font-size:14px;font-weight:700;color:var(--muted);background:none;border:0;border-radius:10px;padding:9px 0;cursor:pointer}
 .wseg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 .wseg button[data-w="1"][aria-pressed="true"]{background:var(--warn-soft);color:var(--warn)}
+
+.glist .gcard.tap{cursor:pointer}
+.glist .gcard.tap:active{background:var(--surface2)}
+.wdbody{display:flex;flex-direction:column;gap:12px;padding:4px 2px 6px}
+.wdbal{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px;border-radius:14px;background:var(--surface2);font-size:13px;color:var(--muted)}
+.wdbal b{font-size:18px;color:var(--ink)}
+.wdbody label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+.wdbody label[hidden]{display:none}
+.wdbody input{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:17px;padding:0 12px}
+#wdAmt,#wdLot{text-align:right;font-weight:600}
+.wdquick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wdquick[hidden]{display:none}
+.wdquick button{font:inherit;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);border:0;border-radius:10px;padding:9px 0;cursor:pointer}
+.wdgo{height:52px;border:0;border-radius:16px;background:var(--accent);color:var(--accent-ink);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.wdgo:disabled{opacity:.4}
+#wdModal .msg:empty{display:none}
+#wdModal .msg{font-size:13px;color:var(--bad)}
+.myes.ok{background:var(--accent)!important;color:var(--accent-ink)!important}
 </style>
 </head>
 <body>
@@ -1274,6 +1292,21 @@ body.setdirty #p-settings{padding-bottom:84px}
   <div class="clbox">
     <div class="clhead"><div class="stx"><div class="st" id="ipT">Choose an icon</div></div><button type="button" class="sx" id="ipClose" aria-label="Close">✕</button></div>
     <div class="cllist"><div class="ipgrid" id="ipGrid"></div></div>
+  </div>
+</div>
+
+<div class="clmodal" id="wdModal" hidden role="dialog" aria-modal="true" aria-labelledby="wdT">
+  <div class="clbox wdbox">
+    <div class="clhead"><span class="av" id="wdIcon"></span><div class="stx"><div class="sk" id="wdKind">Withdraw to balance</div><div class="st" id="wdT"></div></div><button type="button" class="sx" id="wdClose" aria-label="Close">✕</button></div>
+    <div class="wdbody">
+      <div class="wdbal"><span id="wdBalL">Available</span><b class="num" id="wdBal"></b></div>
+      <label id="wdLotWrap">Lots to sell<input id="wdLot" class="num" type="number" inputmode="numeric" min="1" step="1" placeholder="0"></label>
+      <label><span id="wdAmtL">Amount (Rp)</span><input id="wdAmt" class="num" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+      <div class="wdquick" id="wdQuick"><button type="button" data-p="25">25%</button><button type="button" data-p="50">50%</button><button type="button" data-p="100">All</button></div>
+      <label>Note<input id="wdNote" placeholder="Optional, e.g. motor repair" autocomplete="off"></label>
+      <div class="msg" id="wdMsg"></div>
+      <button type="button" class="wdgo" id="wdGo">Withdraw</button>
+    </div>
   </div>
 </div>
 
@@ -1585,7 +1618,7 @@ function openSheet(id){
   $("sKind").textContent = (editId?"Edit · ":"")+(c.income ? "Income" : c.save ? "Savings & stocks" : "Expense");
   $("sT").textContent=c.name;
   $("lotWrap").hidden = !c.lots;
-  $("wSeg").hidden = !c.save;
+  $("wSeg").hidden = true;
   $("sMsg").textContent="";
   if(!wasOpen){
     editId=null; $("save").textContent="Save"; wdMode=false;
@@ -1949,7 +1982,7 @@ function renderHistory(txs, ids){
     const el=document.createElement("div");el.className="tx";
     const isLot = CAT[t.cat]&&CAT[t.cat].lots&&t.lot;
     const wd = isSave(t) && t.amount<0;
-    const meta = (wd?"Withdraw":"") + (isLot?(wd?" · ":"")+Math.abs(t.lot)+" lot":"") + (t.note?((wd||isLot)?" · ":"")+t.note:"");
+    const meta = (wd?(CAT[t.cat].lots?"Sell":"Withdraw"):"") + (isLot?(wd?" · ":"")+Math.abs(t.lot)+" lot":"") + (t.note?((wd||isLot)?" · ":"")+t.note:"");
     el.innerHTML=`<div class="l"><span class="av" style="--cc:${catColor(t.cat)}">${catIcon(t.cat)}</span><div><div class="c"></div><div class="d"></div></div></div><div class="r"><span class="num"></span><button class="del" aria-label="Delete">×</button></div>`;
     el.querySelector(".c").textContent=catName(t.cat);
     el.querySelector(".d").textContent=meta;
@@ -2592,6 +2625,7 @@ function renderGoals(){
       (tline?'<div class="gsub3 num">'+tline+'</div>':'')+
       (o.need?'<div class="gneed">Save <span class="num">'+(c.lots?lotTxt(o.need):rp(o.need))+' / month</span> to reach it by '+mLabel(o.due)+'</div>':'');
     el.querySelector(".gcn").textContent=c.name;
+    el.classList.add("tap"); el.onclick=()=>openWithdraw(c.id);
     L.appendChild(el);
   });
   $("gCount").textContent=cats.length+(cats.length===1?" goal":" goals");
@@ -2732,7 +2766,7 @@ function openEdit(t){
   $("sIcon").style.setProperty("--cc",catColor(t.cat)); $("sIcon").innerHTML=catIcon(t.cat);
   $("sKind").textContent="Edit · "+(c.income ? "Income" : c.save ? "Savings & stocks" : "Expense"); $("sT").textContent=c.name;
   $("lotWrap").hidden=!c.lots; if(c.lots){ $("lot").value=String(Math.abs(t.lot||0)); $("lot").dataset.fresh="1"; }
-  wdMode = !!(c.save && t.amount<0); $("wSeg").hidden=!c.save; wdDraw();
+  wdMode = !!(c.save && t.amount<0); $("wSeg").hidden=true; wdDraw();
   $("amt").value=plain(Math.abs(t.amount)); $("note").value=t.note||"";
   $("date").value=t.date; syncDate();
   $("sMsg").textContent=""; $("save").textContent="Update"; $("save").disabled=!db;
@@ -2773,6 +2807,56 @@ function wdDraw(){
 }
 document.querySelectorAll("#wSeg button").forEach(b=>b.addEventListener("click",()=>{ wdMode=b.dataset.w==="1"; $("sMsg").textContent=""; wdDraw(); }));
 document.querySelectorAll("#wSeg button").forEach(b=>b.addEventListener("mousedown",e=>e.preventDefault()));
+
+// ===== Cairkan tabungan / jual saham dari Goals -> otomatis masuk Balance
+var wdCat=null;
+function wdBalance(c){
+  if(c.lots) return lotStart(c)+all.filter(x=>x.cat===c.id).reduce((a,x)=>a+(x.lot||0),0);
+  return (START[c.id]||0)+all.filter(x=>x.cat===c.id).reduce((a,x)=>a+x.amount,0);
+}
+function openWithdraw(id){
+  const c=CAT[id]; if(!c) return; wdCat=c;
+  const bal=wdBalance(c);
+  $("wdIcon").style.setProperty("--cc",catColor(id)); $("wdIcon").innerHTML=catIcon(id);
+  $("wdKind").textContent = c.lots ? "Sell to balance" : "Withdraw to balance";
+  $("wdT").textContent=c.name;
+  $("wdBalL").textContent = c.lots ? "You own" : "Available";
+  $("wdBal").textContent = c.lots ? bal.toLocaleString("id-ID")+" lot" : rp(bal);
+  $("wdLotWrap").hidden=!c.lots; $("wdQuick").hidden=!!c.lots;
+  $("wdAmtL").textContent = c.lots ? "Sale amount received (Rp)" : "Amount (Rp)";
+  $("wdLot").value=""; $("wdAmt").value=""; $("wdNote").value=""; $("wdMsg").textContent="";
+  $("wdGo").textContent = c.lots ? "Sell" : "Withdraw";
+  $("wdGo").disabled = !db || bal<=0;
+  if(bal<=0) $("wdMsg").textContent = c.lots ? "No lots to sell yet." : "Nothing saved here yet.";
+  $("wdModal").hidden=false;
+  setTimeout(()=>{ try{ (c.lots?$("wdLot"):$("wdAmt")).focus(); }catch(e){} },60);
+}
+$("wdClose").onclick=()=>{ $("wdModal").hidden=true; };
+$("wdModal").addEventListener("click",e=>{ if(e.target.id==="wdModal") $("wdModal").hidden=true; });
+$("wdAmt").addEventListener("input",()=>{ const el=$("wdAmt"), d=el.value.replace(/\D/g,"").replace(/^0+(?=\d)/,"").slice(0,12); el.value=d?Number(d).toLocaleString("id-ID"):""; $("wdMsg").textContent=""; });
+$("wdQuick").querySelectorAll("button").forEach(b=>b.onclick=()=>{ if(!wdCat) return; const bal=Math.max(0,wdBalance(wdCat)); $("wdAmt").value=plain(Math.floor(bal*+b.dataset.p/100)); $("wdMsg").textContent=""; });
+$("wdGo").onclick=async()=>{
+  const c=wdCat; if(!c||!db) return;
+  const bal=wdBalance(c), amount=parseAmount($("wdAmt").value);
+  let lot=0;
+  if(c.lots){ lot=parseInt($("wdLot").value||"0",10); if(!(lot>0)){ $("wdMsg").textContent="Enter how many lots you sold."; return; } if(lot>bal){ $("wdMsg").textContent="You only have "+bal+" lot."; return; } }
+  if(!isFinite(amount)||amount<=0){ $("wdMsg").textContent="Enter an amount."; return; }
+  if(!c.lots && amount>bal){ $("wdMsg").textContent="Only "+rp(Math.max(0,bal))+" available."; return; }
+  $("mT").textContent = c.lots ? "Sell these lots?" : "Withdraw to balance?"; $("mYes").textContent = c.lots ? "Yes, sell" : "Yes, withdraw"; $("mYes").classList.add("ok");
+  $("wdModal").hidden=true;
+  const ok=await askConfirm(c.name, "+"+rp(amount), c.lots ? "Sell "+lot+" lot · goes into your balance" : "Goes into your balance");
+  $("mT").textContent="Delete this entry?"; $("mYes").textContent="Yes, delete"; $("mYes").classList.remove("ok");
+  if(!ok){ $("wdModal").hidden=false; return; }
+  const date=todayStr();
+  const doc={cat:c.id,amount:-amount,date,month:periodKey(date),note:$("wdNote").value.trim(),createdAt:new Date().toISOString()};
+  if(c.lots) doc.lot=-lot;
+  try{
+    const ref=await db.collection("tx").add(doc);
+    all.unshift(Object.assign({id:ref&&ref.id||("t"+Date.now())},doc));
+    render(); resync();
+    showToast((c.lots?"Sold · ":"Withdrawn · ")+c.name+" +"+rp(amount));
+  }catch(e){ showToast("Couldn't save. Try again."); }
+};
 </script>
 
 </body>
