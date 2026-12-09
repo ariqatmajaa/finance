@@ -1055,6 +1055,16 @@ body.setdirty #p-settings{padding-bottom:84px}
 .gearbtn{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .gearbtn svg{width:22px;height:22px;transition:transform .4s ease}
 .gearbtn:active svg{transform:rotate(60deg)}
+
+
+/* Saklar terang/gelap berbentuk pil, beda jelas dari ikon gerigi */
+.themebtn{width:72px!important;border-radius:999px!important;padding:3px!important}
+.themebtn .tsw{position:relative;display:flex;width:100%;height:100%;align-items:center}
+.themebtn .tsk{position:absolute;top:0;left:0;width:50%;height:100%;border-radius:999px;background:var(--accent);transition:transform .25s cubic-bezier(.3,.8,.3,1)}
+.themebtn.isdark .tsk{transform:translateX(100%)}
+.themebtn .tsi{position:relative;flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:color .2s}
+.themebtn .tsi svg{width:16px!important;height:16px!important}
+.themebtn:not(.isdark) .tsi:first-of-type,.themebtn.isdark .tsi:last-of-type{color:var(--accent-ink)}
 </style>
 </head>
 <body>
@@ -1467,6 +1477,7 @@ const TABS=["catat","history","tambah","grafik","profil"];
 let tab = ["catat","history","grafik","profil"].includes(ls.get("kas_tab")) ? ls.get("kas_tab") : "catat";
 let prevTab = tab;
 function setTab(t){
+  document.body.dataset.tab=t;
   if(window.editId && !$("sheet").hidden) closeSheet();
   const changed = t!==tab;
   if(t==="tambah" && tab!=="tambah") prevTab = tab;
@@ -2228,7 +2239,9 @@ const MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 const isDark=()=>{ const t=document.documentElement.getAttribute("data-theme"); return t ? t==="dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
 function drawThemeBtn(){
   const d=isDark();
-  $("themeBtn").innerHTML = d ? SUN : MOON;          // ikon = mode yang akan dipilih
+  // saklar terang/gelap: matahari & bulan berdampingan, bulatan menandai mode aktif
+  $("themeBtn").innerHTML='<span class="tsw"><b class="tsk"></b><i class="tsi">'+SUN+'</i><i class="tsi">'+MOON+'</i></span>';
+  $("themeBtn").classList.toggle("isdark",d);
   $("themeBtn").setAttribute("aria-label", d ? "Switch to light mode" : "Switch to dark mode");
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute("content", d ? "#0f1513" : "#f3f5f2"));
 }
@@ -2260,7 +2273,7 @@ function openSettings(){
   ["catat","history","tambah","grafik","profil"].forEach(x=>$("p-"+x).hidden=true);
   $("p-settings").hidden=false; document.body.classList.add("adding");
   $("app").scrollTop=0;
-  $("setSave").hidden=true; setBase=null;
+  $("setSave").hidden=true; setBase=null; draftAccent=null; drawThemes();
   requestAnimationFrame(()=>{ setBase=setSnap(); setCheck(); });
 }
 // tombol Save hanya muncul kalau ada yang berubah
@@ -2270,7 +2283,8 @@ function setSnap(){
   return JSON.stringify([
     [...P.querySelectorAll("input,select")].filter(x=>x.type!=="file").map(x=>x.value),
     draft.map(c=>[c.id,c.name,c.icon,c.color,c.budget,c.parent||"",c._target||0,c._due||"",c._lpm||0,c.lots?1:0]),
-    draftPar.map(p=>[p.id,p.name,p.color,p.icon])
+    draftPar.map(p=>[p.id,p.name,p.color,p.icon]),
+    draftAccent||savedAccent()
   ]);
 }
 function setCheck(){ if(setBase==null || $("p-settings").hidden) return; const d=setSnap()!==setBase; $("setSave").hidden=!d; document.body.classList.toggle("setdirty",d); }
@@ -2281,7 +2295,7 @@ function setCheck(){ if(setBase==null || $("p-settings").hidden) return; const d
   new MutationObserver(later).observe(P,{childList:true,subtree:true});
   document.addEventListener("click",later,true); // pilihan ikon di jendela terpisah
 })();
-function closeSettings(){ $("p-settings").hidden=true; $("setSave").hidden=true; setBase=null; document.body.classList.remove("adding","setdirty"); setTab("profil"); }
+function closeSettings(){ if(draftAccent){ draftAccent=null; faApplyAccent(savedAccent()); } $("p-settings").hidden=true; $("setSave").hidden=true; setBase=null; document.body.classList.remove("adding","setdirty"); setTab("profil"); }
 const SET_GROUPS=[["Fleksibel","Flexible expenses"],["Tetap","Fixed expenses"],["Tabungan","Savings & assets"],["Pemasukan","Income"]];
 // Tahan baris kategori ~0,35 detik lalu geser untuk mengubah urutan
 function enableReorder(box,g){
@@ -2418,6 +2432,7 @@ bindMoney($("setGaji"),()=>{});
 $("setCancel").onclick=closeSettings;
 $("setPayday").addEventListener("input",()=>{ $("setPayday").value=$("setPayday").value.replace(/\D/g,"").slice(0,2); });
 $("setSave").onclick=()=>{
+  if(draftAccent){ try{ localStorage.setItem("fa_accent",draftAccent); }catch(e){} }
   const empty=draft.find(c=>!String(c.name||"").trim());
   if(empty){ showToast("Every category needs a name"); return; }
   if(!draft.some(c=>!c.save&&!c.income)){ showToast("Keep at least one expense category"); return; }
@@ -2707,16 +2722,18 @@ function openEdit(t){
   try{ $("amt").focus({preventScroll:true}); }catch(e){}
 }
 
-// ===== Pilih warna tema (tersimpan di HP ini saja)
+// ===== Pilih warna tema (tersimpan di HP ini saja, setelah Save)
+var draftAccent=null;
+function savedAccent(){ try{ return localStorage.getItem("fa_accent")||"green"; }catch(e){ return "green"; } }
 function drawThemes(){
-  const box=$("thPick"); let cur="green"; try{ cur=localStorage.getItem("fa_accent")||"green"; }catch(e){}
+  const box=$("thPick"); const cur=draftAccent||savedAccent();
   box.innerHTML='<div class="thsub">Colours</div><div class="thgrid" data-g="s"></div><div class="thsub">Animated</div><div class="thgrid" data-g="a"></div>';
   Object.keys(FA_THEMES).forEach(id=>{
     const t=FA_THEMES[id], b=document.createElement("button"); b.type="button"; b.className="thsw"+(id===cur?" on":"");
     const bg = t.a ? "conic-gradient(from 200deg,"+t.a[0]+","+t.a[1]+","+t.a[2]+","+t.a[0]+")" : (t.h==null ? "#5be37d" : "hsl("+t.h+" "+t.s+" 58%)");
     b.innerHTML='<span class="thdot'+(t.a?' anim':'')+'" style="background:'+bg+'"></span><span class="thn"></span>';
     b.querySelector(".thn").textContent=t.n;
-    b.onclick=()=>{ try{ localStorage.setItem("fa_accent",id); }catch(e){} faApplyAccent(id); drawThemes(); };
+    b.onclick=()=>{ draftAccent=id; faApplyAccent(id); drawThemes(); };
     box.querySelector('[data-g="'+(t.a?"a":"s")+'"]').appendChild(b);
   });
 }
