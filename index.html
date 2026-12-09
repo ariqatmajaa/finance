@@ -1000,6 +1000,13 @@ html,body{touch-action:manipulation}
 .notef,.notef *{touch-action:manipulation}
 
 .bsum.isum{margin-top:6px}
+
+/* Tombol simpan melayang di Settings, hanya saat ada perubahan */
+.setfab{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:40;height:54px;border:0;border-radius:18px;background:var(--accent);color:var(--accent-ink,#0a0c0b);font:inherit;font-size:16px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 24px color-mix(in srgb,var(--accent) 35%,transparent);cursor:pointer;animation:fabin .22s ease-out}
+.setfab[hidden]{display:none}
+@keyframes fabin{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+body.setdirty #p-settings{padding-bottom:84px}
+@media (min-width:640px){.setfab{left:50%;right:auto;width:560px;transform:translateX(-50%)}@keyframes fabin{from{opacity:0}to{opacity:1}}}
 </style>
 </head>
 <body>
@@ -1099,7 +1106,8 @@ html,body{touch-action:manipulation}
 
   <!-- PENGATURAN -->
   <section class="panel" id="p-settings" hidden>
-    <div class="addbar"><button type="button" class="cancel" id="setCancel">Cancel</button><b>Settings</b><button type="button" class="cancel savebtn" id="setSave">Save</button></div>
+    <div class="addbar"><button type="button" class="cancel" id="setCancel">Cancel</button><b>Settings</b><span></span></div>
+    <button type="button" class="setfab" id="setSave" hidden>Save changes</button>
     <div class="sec">
       <h2>Profile</h2>
       <div class="card setform">
@@ -2205,8 +2213,28 @@ function openSettings(){
   ["catat","history","tambah","grafik","profil"].forEach(x=>$("p-"+x).hidden=true);
   $("p-settings").hidden=false; document.body.classList.add("adding");
   $("app").scrollTop=0;
+  $("setSave").hidden=true; setBase=null;
+  requestAnimationFrame(()=>{ setBase=setSnap(); setCheck(); });
 }
-function closeSettings(){ $("p-settings").hidden=true; document.body.classList.remove("adding"); setTab("profil"); }
+// tombol Save hanya muncul kalau ada yang berubah
+var setBase=null;
+function setSnap(){
+  const P=$("p-settings");
+  return JSON.stringify([
+    [...P.querySelectorAll("input,select")].filter(x=>x.type!=="file").map(x=>x.value),
+    draft.map(c=>[c.id,c.name,c.icon,c.color,c.budget,c.parent||"",c._target||0,c._due||"",c._lpm||0,c.lots?1:0]),
+    draftPar.map(p=>[p.id,p.name,p.color,p.icon])
+  ]);
+}
+function setCheck(){ if(setBase==null || $("p-settings").hidden) return; const d=setSnap()!==setBase; $("setSave").hidden=!d; document.body.classList.toggle("setdirty",d); }
+(function(){
+  const P=$("p-settings"); let t=0;
+  const later=()=>{ clearTimeout(t); t=setTimeout(setCheck,60); };
+  ["input","change","click"].forEach(ev=>P.addEventListener(ev,later,true));
+  new MutationObserver(later).observe(P,{childList:true,subtree:true});
+  document.addEventListener("click",later,true); // pilihan ikon di jendela terpisah
+})();
+function closeSettings(){ $("p-settings").hidden=true; $("setSave").hidden=true; setBase=null; document.body.classList.remove("adding","setdirty"); setTab("profil"); }
 const SET_GROUPS=[["Fleksibel","Flexible expenses"],["Tetap","Fixed expenses"],["Tabungan","Savings & assets"],["Pemasukan","Income"]];
 // Tahan baris kategori ~0,35 detik lalu geser untuk mengubah urutan
 function enableReorder(box,g){
