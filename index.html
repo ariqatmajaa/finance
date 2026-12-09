@@ -1065,6 +1065,12 @@ body.setdirty #p-settings{padding-bottom:84px}
 .themebtn .tsi{position:relative;flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:color .2s}
 .themebtn .tsi svg{width:16px!important;height:16px!important}
 .themebtn:not(.isdark) .tsi:first-of-type,.themebtn.isdark .tsi:last-of-type{color:var(--accent-ink)}
+
+.wseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+.wseg[hidden]{display:none}
+.wseg button{font:inherit;font-size:14px;font-weight:700;color:var(--muted);background:none;border:0;border-radius:10px;padding:9px 0;cursor:pointer}
+.wseg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.wseg button[data-w="1"][aria-pressed="true"]{background:var(--warn-soft);color:var(--warn)}
 </style>
 </head>
 <body>
@@ -1232,6 +1238,7 @@ body.setdirty #p-settings{padding-bottom:84px}
         <label class="full">
           <input id="amt" class="num amtbig" inputmode="numeric" placeholder="Amount (Rp)" aria-label="Amount (Rp)" autocomplete="off">
         </label>
+        <div class="wseg full" id="wSeg" role="group" aria-label="Deposit or withdraw" hidden><button type="button" data-w="0" aria-pressed="true">Deposit</button><button type="button" data-w="1" aria-pressed="false">Withdraw</button></div>
         <label id="lotWrap" class="full" hidden>Lots
           <input id="lot" class="num" type="number" inputmode="numeric" min="0" step="1" value="1">
         </label>
@@ -1578,14 +1585,17 @@ function openSheet(id){
   $("sKind").textContent = (editId?"Edit · ":"")+(c.income ? "Income" : c.save ? "Savings & stocks" : "Expense");
   $("sT").textContent=c.name;
   $("lotWrap").hidden = !c.lots;
+  $("wSeg").hidden = !c.save;
   $("sMsg").textContent="";
   if(!wasOpen){
-    editId=null; $("save").textContent="Save";
+    editId=null; $("save").textContent="Save"; wdMode=false;
     $("amt").value=""; $("note").value="";
     $("date").value=todayStr(); syncDate(); $("lot").value="1"; $("lot").dataset.fresh="1";
     $("sForm").hidden=false; $("sDone").hidden=true;
     $("sheet").hidden=false;
   }
+  if(!c.save) wdMode=false;
+  wdDraw();
   $("save").disabled = !db;
   markSel(); dockPad();
   // fokus langsung di dalam ketukan supaya keyboard tetap muncul walau pindah kategori
@@ -1938,16 +1948,17 @@ function renderHistory(txs, ids){
     }
     const el=document.createElement("div");el.className="tx";
     const isLot = CAT[t.cat]&&CAT[t.cat].lots&&t.lot;
-    const meta = (isLot?t.lot+" lot":"") + (t.note?(isLot?" · ":"")+t.note:"");
+    const wd = isSave(t) && t.amount<0;
+    const meta = (wd?"Withdraw":"") + (isLot?(wd?" · ":"")+Math.abs(t.lot)+" lot":"") + (t.note?((wd||isLot)?" · ":"")+t.note:"");
     el.innerHTML=`<div class="l"><span class="av" style="--cc:${catColor(t.cat)}">${catIcon(t.cat)}</span><div><div class="c"></div><div class="d"></div></div></div><div class="r"><span class="num"></span><button class="del" aria-label="Delete">×</button></div>`;
     el.querySelector(".c").textContent=catName(t.cat);
     el.querySelector(".d").textContent=meta;
     const n=el.querySelector(".num");
-    n.textContent=(isIncome(t)?"+":"")+plain(t.amount);
-    if(isIncome(t)) n.style.color="var(--accent)";
+    n.textContent=((isIncome(t)||wd)?"+":"")+plain(Math.abs(t.amount));
+    if(isIncome(t)||wd) n.style.color="var(--accent)";
     const del=el.querySelector(".del");
     del.onclick=async()=>{
-      const ok=await askConfirm(catName(t.cat), (isIncome(t)?"+":"")+rp(t.amount), dayLabel(t.date)+(meta?" · "+meta:""));
+      const ok=await askConfirm(catName(t.cat), ((isIncome(t)||wd)?"+":"")+rp(Math.abs(t.amount)), dayLabel(t.date)+(meta?" · "+meta:""));
       if(!ok) return;
       try{await db.collection("tx").doc(t.id).delete(); all=all.filter(x=>x.id!==t.id); render(); resync();}catch(e){del.textContent="Failed";}
     };
@@ -2058,6 +2069,14 @@ $("f").addEventListener("submit",async e=>{
   const date=$("date").value||todayStr();
   const doc={cat:sel.value,amount,date,month:periodKey(date),note:$("note").value.trim(),createdAt:new Date().toISOString()};
   if(CAT[sel.value]&&CAT[sel.value].lots) doc.lot=Math.max(0,parseInt($("lot").value||"0",10));
+  // cairkan tabungan / jual saham: disimpan sebagai angka negatif
+  if(CAT[sel.value]&&CAT[sel.value].save&&wdMode){
+    const c=CAT[sel.value], own=all.filter(x=>x.id!==editId);
+    const bal=(START[c.id]||0)+own.filter(x=>x.cat===c.id).reduce((a,x)=>a+x.amount,0);
+    if(!c.lots && amount>bal){ $("sMsg").textContent="Only "+rp(Math.max(0,bal))+" available in "+c.name+"."; return; }
+    if(c.lots){ const lots=lotStart(c)+own.filter(x=>x.cat===c.id).reduce((a,x)=>a+(x.lot||0),0); if((doc.lot||0)>lots){ $("sMsg").textContent="You only have "+lots+" lot."; return; } doc.lot=-(doc.lot||0); }
+    doc.amount=-amount;
+  }
   $("save").disabled=true;
   if(editId){
     try{
@@ -2712,8 +2731,9 @@ function openEdit(t){
   sel.value=t.cat; editId=t.id;
   $("sIcon").style.setProperty("--cc",catColor(t.cat)); $("sIcon").innerHTML=catIcon(t.cat);
   $("sKind").textContent="Edit · "+(c.income ? "Income" : c.save ? "Savings & stocks" : "Expense"); $("sT").textContent=c.name;
-  $("lotWrap").hidden=!c.lots; if(c.lots){ $("lot").value=String(t.lot||0); $("lot").dataset.fresh="1"; }
-  $("amt").value=plain(t.amount); $("note").value=t.note||"";
+  $("lotWrap").hidden=!c.lots; if(c.lots){ $("lot").value=String(Math.abs(t.lot||0)); $("lot").dataset.fresh="1"; }
+  wdMode = !!(c.save && t.amount<0); $("wSeg").hidden=!c.save; wdDraw();
+  $("amt").value=plain(Math.abs(t.amount)); $("note").value=t.note||"";
   $("date").value=t.date; syncDate();
   $("sMsg").textContent=""; $("save").textContent="Update"; $("save").disabled=!db;
   $("sForm").hidden=false; $("sDone").hidden=true;
@@ -2738,6 +2758,21 @@ function drawThemes(){
   });
 }
 drawThemes();
+
+// ===== Setor / cairkan tabungan
+var wdMode=false;
+function wdDraw(){
+  document.querySelectorAll("#wSeg button").forEach(b=>b.setAttribute("aria-pressed", String((b.dataset.w==="1")===wdMode)));
+  const c=CAT[sel.value]; if(!c) return;
+  const lab = c.save ? (wdMode ? (c.lots?"Sell":"Withdraw") : (c.lots?"Buy":"Deposit")) : (c.income?"Income":"Expense");
+  $("sKind").textContent=(editId?"Edit · ":"")+(c.save?lab+" · "+(c.lots?"Stock":"Savings"):lab);
+  const lw=$("lotWrap"); if(lw && lw.firstChild && lw.firstChild.nodeType===3) lw.firstChild.nodeValue = wdMode ? "Lots to sell" : "Lots";
+  if(!editId) $("save").textContent = c.save&&wdMode ? (c.lots?"Sell":"Withdraw") : "Save";
+  const bs=document.querySelectorAll("#wSeg button"); if(bs.length===2){ bs[0].textContent=c.lots?"Buy":"Deposit"; bs[1].textContent=c.lots?"Sell":"Withdraw"; }
+  dockPad();
+}
+document.querySelectorAll("#wSeg button").forEach(b=>b.addEventListener("click",()=>{ wdMode=b.dataset.w==="1"; $("sMsg").textContent=""; wdDraw(); }));
+document.querySelectorAll("#wSeg button").forEach(b=>b.addEventListener("mousedown",e=>e.preventDefault()));
 </script>
 
 </body>
