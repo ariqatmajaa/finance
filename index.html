@@ -926,12 +926,8 @@ body.addtab.docked .bnav{display:none!important}
 body.addtab.docked:not(.kbopen) .sheet{bottom:0!important;padding-bottom:env(safe-area-inset-bottom,0px)!important}
 body.addtab.docked:not(.kbopen) .wrap{padding-bottom:calc(var(--dockh,300px) + 24px + env(safe-area-inset-bottom,0px))!important}
 
-/* Kedua grafik sama tinggi */
-.htrack{align-items:stretch!important}
-.hslide{display:flex}
-.hslide > .card{flex:1;display:flex;flex-direction:column}
-#pieCard .pwrap{flex:1;align-items:center;margin:0}
-#dailyCard svg.area{margin-top:auto}
+/* Tinggi area grafik mengikuti grafik yang sedang tampil */
+.htrack{align-items:flex-start!important}
 
 .hnav{display:flex;align-items:center;gap:10px}
 .harr{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:20px;line-height:1;padding:0 0 2px;display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -1130,7 +1126,7 @@ body.setdirty #p-settings{padding-bottom:84px}
 .sheet .sx.sclose svg{width:18px;height:18px}
 .sheet .sx.sclose,.sheet .sx.strash{display:flex;align-items:center;justify-content:center;padding:0}
 .plead{stroke-width:1.5;opacity:.7}
-.pie{width:min(100%,330px)!important}
+.pie{width:min(100%,230px)!important}
 .wdbal[hidden]{display:none!important}
 
 .bsum .bst{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink);padding:0 10px 10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
@@ -1139,6 +1135,10 @@ body.setdirty #p-settings{padding-bottom:84px}
 .bdot.iv{background:var(--accent)}
 .bsum.isum{margin-top:28px!important;position:relative}
 .bsum.isum::before{content:"";position:absolute;left:0;right:0;top:-15px;border-top:1px dashed var(--line)}
+
+.pbadge svg .f{fill:#fff;fill-opacity:.28;stroke:none}
+.pbadge circle{display:none}
+.pie.act .seg.on{stroke-width:36px}
 </style>
 </head>
 <body>
@@ -2779,19 +2779,14 @@ function renderPie(items, spend){
   const R=80, CIRC=2*Math.PI*R, GAP=groups.length>1?2:0; let off=0, segs="", badges="";
   const placed=[], BR=14;
   groups.forEach((g,i)=>{ const len=g.v/spend*CIRC, draw=Math.max(.5,len-GAP);
-    segs+=`<circle class="seg" data-i="${i}" cx="110" cy="110" r="${R}" fill="none" stroke="${g.color}" stroke-width="22" stroke-dasharray="${draw} ${CIRC-draw}" stroke-dashoffset="${-off}" transform="rotate(-90 110 110)"></circle>`;
-    // ikon untuk setiap potongan; kalau terlalu rapat dengan ikon lain, diletakkan di luar lingkaran
-    if(g.v/spend>=0.012){ const a=(off+len/2)/CIRC*2*Math.PI-Math.PI/2;
-      let pos=null;
-      for(const rr of (g.v/spend>=0.06?[R, R+32, R+56]:[R+32, R+56, R+80])){ const px=110+rr*Math.cos(a), py=110+rr*Math.sin(a); if(placed.every(q=>Math.hypot(q[0]-px,q[1]-py)>=BR*2+2)){ pos=[px,py,rr]; break; } }
-      if(pos){ placed.push(pos);
-      const x=pos[0].toFixed(1), y=pos[1].toFixed(1);
-      if(pos[2]>R) badges+=`<line class="plead" x1="${(110+(R+11)*Math.cos(a)).toFixed(1)}" y1="${(110+(R+11)*Math.sin(a)).toFixed(1)}" x2="${(110+(pos[2]-BR)*Math.cos(a)).toFixed(1)}" y2="${(110+(pos[2]-BR)*Math.sin(a)).toFixed(1)}" stroke="${g.color}"></line>`;
-      badges+=`<g class="pbadge" data-i="${i}" transform="translate(${x} ${y})"><circle r="${BR}"></circle><svg x="-8.5" y="-8.5" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${g.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:${g.color}">${ICON[g.icon]||ICON.dots}</svg></g>`; } }
+    segs+=`<circle class="seg" data-i="${i}" cx="110" cy="110" r="${R}" fill="none" stroke="${g.color}" stroke-width="30" stroke-dasharray="${draw} ${CIRC-draw}" stroke-dashoffset="${-off}" transform="rotate(-90 110 110)"></circle>`;
+    // ikon langsung di atas potongan cincin, hanya kalau potongannya cukup panjang (tidak ada ikon di luar)
+    if(len>=22){ const a=(off+len/2)/CIRC*2*Math.PI-Math.PI/2, x=(110+R*Math.cos(a)).toFixed(1), y=(110+R*Math.sin(a)).toFixed(1);
+      badges+=`<g class="pbadge" data-i="${i}" transform="translate(${x} ${y})"><svg x="-8" y="-8" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:#fff">${ICON[g.icon]||ICON.dots}</svg></g>`; }
     off+=len; });
   P.innerHTML=`<div class="ovhead"><div><div class="ovk">${PARENTS.length?"By parent category":"By category"}</div><div class="ovv num">${rp(spend)}</div></div><span class="ovpill">Total</span></div>
-   <div class="pwrap"><svg class="donut pie" viewBox="-62 -62 344 344" role="img" aria-label="Spending by parent category">
-    <circle cx="110" cy="110" r="${R}" fill="none" stroke="var(--track)" stroke-width="22"></circle>${segs}${badges}
+   <div class="pwrap"><svg class="donut pie" viewBox="8 8 204 204" role="img" aria-label="Spending by parent category">
+    <circle cx="110" cy="110" r="${R}" fill="none" stroke="var(--track)" stroke-width="30"></circle>${segs}${badges}
     <text x="110" y="104" text-anchor="middle" class="pcl"></text><text x="110" y="126" text-anchor="middle" class="pcv num"></text><text x="110" y="144" text-anchor="middle" class="pcl pcp"></text>
    </svg></div>`;
   const PD=$("pieDetail"); PD.innerHTML='<div class="ddh"><b></b><span class="num"></span></div><div class="plist"></div>'; PD.hidden=(_hSlide||0)!==0;
@@ -2835,7 +2830,7 @@ var _hSlide=0;
   const S=$("hSlides"), T=$("hTrack"), slides=[...T.children], dots=[...$("hDots").children], GAP=12;
   const w=()=>S.clientWidth-32;
   const pos=(dx,anim)=>{ T.style.transition=anim?"transform .38s cubic-bezier(.22,.8,.24,1)":"none"; T.style.transform="translate3d("+(-_hSlide*(w()+GAP)+dx)+"px,0,0)"; };
-  const fit=()=>{ S.style.height=""; };
+  const fit=()=>{ const sl=slides[_hSlide||0]; if(sl) S.style.height=sl.offsetHeight+"px"; };
   window.fitSlides=fit;
   const go=i=>{ i=Math.max(0,Math.min(slides.length-1,i)); _hSlide=i; pos(0,true); dots.forEach((d,k)=>d.classList.toggle("on",k===i)); $("hSwapL").textContent = i===0 ? "Daily" : "Groups"; const dd=$("dayDetail"); if(dd.innerHTML) dd.hidden=i!==1; const pd=$("pieDetail"); if(pd.innerHTML) pd.hidden=i!==0; fit(); };
   dots.forEach((d,k)=>d.onclick=()=>go(k));
