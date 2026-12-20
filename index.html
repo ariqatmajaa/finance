@@ -1108,6 +1108,23 @@ body.setdirty #p-settings{padding-bottom:84px}
 .hrlist mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 .hrplus{color:var(--accent)}
 #hResN{font-size:13px;color:var(--muted)}
+
+#list .del{display:none!important}
+.sheet .strash{color:var(--bad);margin-right:8px}
+.sheet .strash svg{width:18px;height:18px}
+#sIcon.cpick{cursor:pointer;position:relative;outline:2px dashed color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:3px}
+#sIcon.cpick::after{content:"";position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M8 10l4 4 4-4'/%3E%3C/svg%3E") center/12px no-repeat;border:2px solid var(--surface)}
+.cplist{max-height:62vh;overflow-y:auto;padding:0 2px 8px}
+.cphead{font-size:12.5px;font-weight:700;color:var(--muted);margin:12px 2px 8px}
+.cpgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cptile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);font:inherit;color:var(--ink);cursor:pointer}
+.cptile.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.cptile .av{width:36px;height:36px;border-radius:12px}
+.cptile .av svg{width:18px;height:18px}
+.cpn{font-size:11.5px;font-weight:600;text-align:center;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hswap{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.hswap svg{width:16px;height:16px;color:var(--accent)}
+.hswap:active{background:var(--surface2)}
 </style>
 </head>
 <body>
@@ -1178,7 +1195,7 @@ body.setdirty #p-settings{padding-bottom:84px}
       <div class="card hrlist" id="hResList"></div>
     </div>
     <div class="sec" id="hOverview">
-      <div class="shead"><h2>Spending overview</h2><div class="hnav"><button type="button" class="harr" id="hPrev" aria-label="Previous chart">‹</button><div class="sdots" id="hDots"><button type="button" class="on" aria-label="By parent category"></button><button type="button" aria-label="Daily chart"></button></div><button type="button" class="harr" id="hNext" aria-label="Next chart">›</button></div></div>
+      <div class="shead"><h2>Spending overview</h2><div class="hnav"><div class="sdots" id="hDots"><button type="button" class="on" aria-label="By parent category"></button><button type="button" aria-label="Daily chart"></button></div><button type="button" class="hswap" id="hSwap" aria-label="Switch chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3" fill="none"></path></svg><span id="hSwapL">Daily</span></button></div></div>
       <div class="hslides" id="hSlides"><div class="htrack" id="hTrack">
         <div class="hslide"><div class="card" id="pieCard"></div></div>
         <div class="hslide"><div class="card" id="dailyCard"></div></div>
@@ -1279,6 +1296,7 @@ body.setdirty #p-settings{padding-bottom:84px}
       <div class="shead2">
         <span class="av" id="sIcon"></span>
         <div class="stx"><div class="sk" id="sKind">Expense</div><div class="st" id="sT">—</div></div>
+        <button type="button" class="sx strash" id="sDel" aria-label="Delete transaction" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 14h10l1-14M10 11v6M14 11v6" fill="none"></path></svg></button>
         <button type="button" class="sx" id="sClose" aria-label="Close">✕</button>
       </div>
       <form id="f" autocomplete="off">
@@ -1324,12 +1342,19 @@ body.setdirty #p-settings{padding-bottom:84px}
   </div>
 </div>
 
+<div class="clmodal" id="cpModal" hidden role="dialog" aria-modal="true" aria-labelledby="cpT">
+  <div class="clbox">
+    <div class="clhead"><div class="stx"><div class="sk">Edit</div><div class="st" id="cpT">Change category</div></div><button type="button" class="sx" id="cpClose" aria-label="Close">✕</button></div>
+    <div class="cplist" id="cpList"></div>
+  </div>
+</div>
+
 <div class="clmodal" id="wdModal" hidden role="dialog" aria-modal="true" aria-labelledby="wdT">
   <div class="clbox wdbox">
     <div class="clhead"><span class="av" id="wdIcon"></span><div class="stx"><div class="sk" id="wdKind">Withdraw to balance</div><div class="st" id="wdT"></div></div><button type="button" class="sx" id="wdClose" aria-label="Close">✕</button></div>
     <div class="wdbody">
       <div class="wdbal"><span id="wdBalL">Available</span><b class="num" id="wdBal"></b></div>
-      <label id="wdLotWrap">Lots to sell<input id="wdLot" class="num" type="number" inputmode="numeric" min="1" step="1" placeholder="0"></label>
+      <label id="wdLotWrap">Lots owned<input id="wdLot" class="num" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>
       <label><span id="wdAmtL">Amount (Rp)</span><input id="wdAmt" class="num" inputmode="numeric" placeholder="0" autocomplete="off"></label>
       <div class="wdquick" id="wdQuick"><button type="button" data-p="25">25%</button><button type="button" data-p="50">50%</button><button type="button" data-p="100">All</button></div>
       <label>Note<input id="wdNote" placeholder="Optional, e.g. motor repair" autocomplete="off"></label>
@@ -1475,6 +1500,49 @@ const ICON = {
   heart:'<path class="f" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   person:'<circle class="f" cx="12" cy="8" r="4"/><path class="f" d="M4 21c0-4 4-6 8-6s8 2 8 6z"/><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
   income:'<path class="f" d="M4 14h4l1.5 2.5h5L16 14h4v6H4z"/><path d="M12 3v10"/><path d="M8 9l4 4 4-4"/><path d="M4 14h4l1.5 2.5h5L16 14h4v6H4z"/>',
+  gear:'<circle class="f" cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/><circle cx="12" cy="12" r="6.6"/>',
+  tools:'<path class="f" d="M14.5 4a4 4 0 0 0 5.5 5.5L9.5 20a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 4a4 4 0 0 0 5.5 5.5L9.5 20a2.1 2.1 0 0 1-3-3z"/><path d="M4 4l5 5M3 7l4-4"/>',
+  hammer:'<path class="f" d="M13 4h6l2 3-2 1-3-1-1.5 1.5z"/><path d="M13 4h6l2 3-2 1-3-1-1.5 1.5L13 4z"/><path d="M14.5 8.5L4 19l1.5 1.5L16 10"/>',
+  key:'<circle class="f" cx="8" cy="15" r="4"/><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M18 5l2 2"/>',
+  lock:'<rect class="f" x="5" y="10" width="14" height="11" rx="2"/><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/>',
+  bulb:'<path class="f" d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3z"/><path d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3z"/><path d="M9.5 20h5M10.5 22h3"/>',
+  plug:'<path class="f" d="M7 8h10v4a5 5 0 0 1-10 0z"/><path d="M7 8h10v4a5 5 0 0 1-10 0z"/><path d="M9 3v5M15 3v5M12 17v4"/>',
+  water:'<path class="f" d="M5 10h14l-1.5 11h-11z"/><path d="M5 10h14l-1.5 11h-11z"/><path d="M8 10V6a4 4 0 0 1 8 0"/><path d="M8 15h8"/>',
+  fire:'<path class="f" d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-3 3-5 5-5 8a7 7 0 0 0 7 7z"/><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-3 3-5 5-5 8a7 7 0 0 0 7 7z"/>',
+  leaf:'<path class="f" d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15z"/><path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15z"/><path d="M5 19l9-9"/>',
+  sun:'<circle class="f" cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>',
+  cloud:'<path class="f" d="M7 19h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.5 4.5 0 0 0 7 19z"/><path d="M7 19h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.5 4.5 0 0 0 7 19z"/>',
+  coins:'<ellipse class="f" cx="9" cy="7" rx="6" ry="3"/><ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v4c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 14v3c0 1.7 2.7 3 6 3s6-1.3 6-3v-4c0-1.6-2.4-2.9-5.5-3"/>',
+  wallet:'<rect class="f" x="3" y="6" width="18" height="14" rx="2.5"/><rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 9h15V4H6a3 3 0 0 0-3 3"/><circle cx="16.5" cy="14" r="1.3"/>',
+  chart:'<rect class="f" x="4" y="12" width="4" height="8" rx="1"/><rect class="f" x="10" y="7" width="4" height="13" rx="1"/><rect class="f" x="16" y="3" width="4" height="17" rx="1"/><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="3" width="4" height="17" rx="1"/>',
+  globe:'<circle class="f" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+  pin:'<path class="f" d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
+  train:'<rect class="f" x="5" y="3" width="14" height="14" rx="3"/><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8 21l2-4M16 21l-2-4"/><circle cx="9" cy="13.5" r=".9"/><circle cx="15" cy="13.5" r=".9"/>',
+  bike:'<circle class="f" cx="6" cy="16" r="4"/><circle class="f" cx="18" cy="16" r="4"/><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l2 8h-6M14 5h3"/>',
+  mosque:'<path class="f" d="M6 13a6 6 0 0 1 12 0v8H6z"/><path d="M6 13a6 6 0 0 1 12 0v8H6z"/><path d="M12 4v3M3 21h18M3 21V11M21 21V11M10 21v-4a2 2 0 0 1 4 0v4"/>',
+  tooth:'<path class="f" d="M7 3c-3 0-4 3-3 6 .8 2.3 1.2 5 1.6 8.5.3 2.5 2.7 2.7 3.2.2L10 14h4l1.2 3.7c.5 2.5 2.9 2.3 3.2-.2.4-3.5.8-6.2 1.6-8.5 1-3 0-6-3-6-2 0-3 1-5 1S9 3 7 3z"/><path d="M7 3c-3 0-4 3-3 6 .8 2.3 1.2 5 1.6 8.5.3 2.5 2.7 2.7 3.2.2L10 14h4l1.2 3.7c.5 2.5 2.9 2.3 3.2-.2.4-3.5.8-6.2 1.6-8.5 1-3 0-6-3-6-2 0-3 1-5 1S9 3 7 3z"/>',
+  glasses:'<circle class="f" cx="6.5" cy="14" r="3.5"/><circle class="f" cx="17.5" cy="14" r="3.5"/><circle cx="6.5" cy="14" r="3.5"/><circle cx="17.5" cy="14" r="3.5"/><path d="M10 14h4M3 14l1-6h3M21 14l-1-6h-3"/>',
+  shoe:'<path class="f" d="M3 17V9l5 1 2 3 9 2a2 2 0 0 1 2 2v1H3z"/><path d="M3 17V9l5 1 2 3 9 2a2 2 0 0 1 2 2v1H3zM3 20h18"/>',
+  sofa:'<path class="f" d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/><path d="M3 18v-5a2 2 0 0 1 4 0v1h10v-1a2 2 0 0 1 4 0v5zM6 18v2M18 18v2"/>',
+  box:'<path class="f" d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>',
+  truck:'<rect class="f" x="2" y="6" width="12" height="10" rx="1"/><path d="M2 6h12v10H2zM14 9h4l4 4v3h-8"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+  mail:'<rect class="f" x="3" y="5" width="18" height="14" rx="2"/><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  chat:'<path class="f" d="M4 5h16v11H9l-5 4z"/><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>',
+  clock:'<circle class="f" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  flag:'<path class="f" d="M5 4h12l-2 4 2 4H5z"/><path d="M5 21V4h12l-2 4 2 4H5"/>',
+  rocket:'<path class="f" d="M12 3c4 2 6 6 5 11l-2 3H9l-2-3c-1-5 1-9 5-11z"/><path d="M12 3c4 2 6 6 5 11l-2 3H9l-2-3c-1-5 1-9 5-11z"/><circle cx="12" cy="10" r="2"/><path d="M9 17l-2 4M15 17l2 4M7 14l-3 2v3M17 14l3 2v3"/>',
+  crown:'<path class="f" d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+  diamond:'<path class="f" d="M6 4h12l3 5-9 11L3 9z"/><path d="M6 4h12l3 5-9 11L3 9zM3 9h18M9 4l-1.5 5L12 20l4.5-11L15 4"/>',
+  cake:'<rect class="f" x="4" y="11" width="16" height="9" rx="2"/><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M4 15c2 1.5 4 1.5 5.3 0 1.3 1.5 4 1.5 5.4 0 1.3 1.5 3.3 1.5 5.3 0M8 11V8M12 11V8M16 11V8M8 5v.5M12 5v.5M16 5v.5"/>',
+  pizza:'<path class="f" d="M12 21L3 6a14 14 0 0 1 18 0z"/><path d="M12 21L3 6a14 14 0 0 1 18 0z"/><path d="M4.5 8.5a12 12 0 0 1 15 0"/><circle cx="10" cy="11" r="1"/><circle cx="14" cy="13" r="1"/>',
+  noodle:'<path class="f" d="M3 12h18a9 9 0 0 1-18 0z"/><path d="M3 12h18a9 9 0 0 1-18 0zM8 12V3M12 12V3M16 12l3-9"/>',
+  icecream:'<path class="f" d="M7 10a5 5 0 0 1 10 0z"/><path d="M7 10a5 5 0 0 1 10 0M6 10h12l-6 12z"/>',
+  headphones:'<path class="f" d="M4 14h4v6H4zM16 14h4v6h-4z"/><path d="M4 18v-5a8 8 0 0 1 16 0v5"/><rect x="4" y="14" width="4" height="6" rx="1.5"/><rect x="16" y="14" width="4" height="6" rx="1.5"/>',
+  mic:'<rect class="f" x="9" y="3" width="6" height="11" rx="3"/><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>',
+  brush:'<path class="f" d="M14 4l6 6-7 7-6-6z"/><path d="M14 4l6 6-7 7-6-6zM7 11l-3 3c-1 1-1 3 0 4l2 2c1 1 3 1 4 0l3-3"/>',
+  pen:'<path class="f" d="M15 4l5 5-11 11H4v-5z"/><path d="M15 4l5 5-11 11H4v-5zM13 6l5 5"/>',
+  smile:'<circle class="f" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M8 14a5 5 0 0 0 8 0"/><circle cx="9" cy="9.5" r=".9"/><circle cx="15" cy="9.5" r=".9"/>',
+  trash:'<path class="f" d="M6 7h12l-1 14H7z"/><path d="M4 7h16M10 7V4h4v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',
   dots:'<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>'
 };
 const ICON_KEYS = Object.keys(ICON);
@@ -1526,8 +1594,13 @@ function parseAmount(s){
 const PAYDAY = Math.min(28, Math.max(1, parseInt(CFG.payday,10) || (CFG.cats ? 28 : 1)));
 // Tanggal gajian di bulan tertentu; kalau bulannya lebih pendek (mis. tgl 30 di Februari) pakai hari terakhir bulan itu
 const lastDay = (y,m) => new Date(y,m+1,0).getDate();
-const startOf = (y,m) => new Date(y,m,Math.min(PAYDAY,lastDay(y,m)));
-function periodKey(ds){const [y,m,d]=ds.split("-").map(Number);let Y=y,M=m-1;if(d<Math.min(PAYDAY,lastDay(y,m-1))){M--;if(M<0){M=11;Y--;}}return Y+"-"+pad(M+1);}
+// Kalau tanggal gajian diganti, aturan baru hanya berlaku mulai periode berikutnya;
+// periode yang sudah lewat tetap memakai tanggal gajian lamanya.
+const PAYRULES = Array.isArray(CFG.paydayRules) ? CFG.paydayRules.slice().sort((a,b)=>a.from<b.from?-1:1) : [];
+const PAYBASE = parseInt(CFG.paydayBase,10) || PAYDAY;
+function paydayFor(key){ let d=PAYRULES.length?PAYBASE:PAYDAY; PAYRULES.forEach(r=>{ if(r.from<=key) d=r.day; }); return d; }
+const startOf = (y,m) => { const D=new Date(y,m,1); const Y=D.getFullYear(), M=D.getMonth(); return new Date(Y,M,Math.min(paydayFor(Y+"-"+pad(M+1)),lastDay(Y,M))); };
+function periodKey(ds){const [y,m,d]=ds.split("-").map(Number);let Y=y,M=m-1;if(d<startOf(y,m-1).getDate()){M--;if(M<0){M=11;Y--;}}return Y+"-"+pad(M+1);}
 function periodLabel(y,m){const a=startOf(y,m), b=startOf(y,m+1); b.setDate(b.getDate()-1);return a.getDate()+" "+BLN3[a.getMonth()]+(a.getFullYear()!==b.getFullYear()?" "+a.getFullYear():"")+" – "+b.getDate()+" "+BLN3[b.getMonth()]+" "+b.getFullYear();}
 function periodDays(y,m){const out=[];const d=startOf(y,m);const end=startOf(y,m+1);end.setDate(end.getDate()-1);while(d<=end){out.push(dstr(d));d.setDate(d.getDate()+1);}return out;}
 let cur = (()=>{const [y,m]=periodKey(todayStr()).split("-").map(Number);return {y,m:m-1};})();
@@ -1646,7 +1719,7 @@ function openSheet(id){
   $("sIcon").style.setProperty("--cc",catColor(id)); $("sIcon").innerHTML=catIcon(id);
   $("sKind").textContent = (editId?"Edit · ":"")+(c.income ? "Income" : c.save ? "Savings & stocks" : "Expense");
   $("sT").textContent=c.name;
-  $("lotWrap").hidden = !c.lots;
+  $("lotWrap").hidden = true;
   $("wSeg").hidden = true;
   $("sMsg").textContent="";
   if(!wasOpen){
@@ -1674,7 +1747,7 @@ async function resync(){
   if(!db) return;
   try{ const snap = await db.collection("tx").orderBy("date","desc").limit(1000).get(); all = snap.docs.map(d=>Object.assign({id:d.id},d.data())); render(); }catch(e){}
 }
-function closeSheet(){ $("sheet").hidden=true; sel.value=null; npSet(null); if(editId){ editId=null; $("save").textContent="Save"; } document.body.classList.remove("editing"); markSel(); dockPad(); }
+function closeSheet(){ $("sDel").hidden=true; $("sIcon").classList.remove("cpick"); $("sheet").hidden=true; sel.value=null; npSet(null); if(editId){ editId=null; $("save").textContent="Save"; } document.body.classList.remove("editing"); markSel(); dockPad(); }
 function setKind(k){
   kind=k;$("k-out").setAttribute("aria-pressed",k==="out");$("k-in").setAttribute("aria-pressed",k==="in");
   fillCats();
@@ -2131,19 +2204,18 @@ $("f").addEventListener("submit",async e=>{
   if(!isFinite(amount)||amount<=0){$("sMsg").textContent="Enter an amount.";return;}
   const date=$("date").value||todayStr();
   const doc={cat:sel.value,amount,date,month:periodKey(date),note:$("note").value.trim(),createdAt:new Date().toISOString()};
-  if(CAT[sel.value]&&CAT[sel.value].lots) doc.lot=Math.max(0,parseInt($("lot").value||"0",10));
   // cairkan tabungan / jual saham: disimpan sebagai angka negatif
   if(CAT[sel.value]&&CAT[sel.value].save&&wdMode){
     const c=CAT[sel.value], own=all.filter(x=>x.id!==editId);
     const bal=(START[c.id]||0)+own.filter(x=>x.cat===c.id).reduce((a,x)=>a+x.amount,0);
-    if(!c.lots && amount>bal){ $("sMsg").textContent="Only "+rp(Math.max(0,bal))+" available in "+c.name+"."; return; }
-    if(c.lots){ const lots=lotStart(c)+own.filter(x=>x.cat===c.id).reduce((a,x)=>a+(x.lot||0),0); if((doc.lot||0)>lots){ $("sMsg").textContent="You only have "+lots+" lot."; return; } doc.lot=-(doc.lot||0); }
+    if(!c.lots && !editId && amount>bal){ $("sMsg").textContent="Only "+rp(Math.max(0,bal))+" available in "+c.name+"."; return; }
+
     doc.amount=-amount;
   }
   $("save").disabled=true;
   if(editId){
     try{
-      const id=editId, prev=all.find(x=>x.id===id)||{}; delete doc.createdAt; doc.cat=prev.cat; if(!(CAT[doc.cat]&&CAT[doc.cat].lots)) doc.lot=null;
+      const id=editId, prev=all.find(x=>x.id===id)||{}; delete doc.createdAt; if(!(CAT[doc.cat]&&CAT[doc.cat].lots)) doc.lot=null;
       await db.collection("tx").doc(id).update(doc);
       all=all.map(x=>x.id===id?Object.assign({},x,doc,{createdAt:prev.createdAt}):x);
       $("amt").value=""; $("note").value="";
@@ -2282,6 +2354,7 @@ $("pfGaji").textContent = rp(GAJI);
 function backupData(){
   const data={app:"finance-ariq",version:1,exportedAt:new Date().toISOString(),cfg:CFG,tx:LocalDB.all()};
   try{ const g=localStorage.getItem("fa_goals_v3"); if(g) data.goals=JSON.parse(g); }catch(e){}
+  try{ const l=localStorage.getItem("fa_lots"); if(l) data.lots=JSON.parse(l); }catch(e){}
   const d=new Date(); const name="finance-backup-"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+".json";
   const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});
   const file=new File([blob],name,{type:"application/json"});
@@ -2301,7 +2374,7 @@ $("rsFile").addEventListener("change",async e=>{
     $("mT").textContent="Delete this entry?"; $("mYes").textContent="Yes, delete";
     if(!ok2) return;
     localStorage.setItem(CFG_KEY,JSON.stringify(Object.assign({},CFG,data.cfg)));
-    if(data.goals&&!Array.isArray(data.goals)) localStorage.setItem("fa_goals_v3",JSON.stringify(data.goals));
+    if(data.goals&&!Array.isArray(data.goals)) localStorage.setItem("fa_goals_v3",JSON.stringify(data.goals)); if(data.lots) localStorage.setItem("fa_lots",JSON.stringify(data.lots));
     location.reload(); return;
   }
   $("mT").textContent="Restore data?"; $("mYes").textContent="Yes, restore";
@@ -2310,7 +2383,7 @@ $("rsFile").addEventListener("change",async e=>{
   if(!ok) return;
   localStorage.setItem(CFG_KEY,JSON.stringify(data.cfg||{}));
   localStorage.setItem(TX_KEY,JSON.stringify(data.tx));
-  if(data.goals&&!Array.isArray(data.goals)) localStorage.setItem("fa_goals_v3",JSON.stringify(data.goals));
+  if(data.goals&&!Array.isArray(data.goals)) localStorage.setItem("fa_goals_v3",JSON.stringify(data.goals)); if(data.lots) localStorage.setItem("fa_lots",JSON.stringify(data.lots));
   location.reload();
 });
 $("goRestore").onclick=()=>setTab("profil");
@@ -2444,7 +2517,7 @@ function drawSettings(){
         '<div class="setfields"><input class="setnm" placeholder="'+(c.lots?"Stock name, e.g. Saham BBCA":"Category name")+'">'+(c.lots?'<span class="stag">Stock · counted in lots</span>':'')+
         ((g==="Fleksibel"||g==="Tetap")?'<label class="sl"><span>Parent</span><select class="setpar"></select></label>':'')+
         (showBudget?'<label class="sl"><span>Budget/month</span><input class="setbg num" inputmode="numeric" placeholder="0"></label>':'')+
-        (showStart?'<label class="sl"><span>'+(c.lots?"Starting lots":"Starting balance")+'</span><input class="setst num" inputmode="numeric" placeholder="0"></label>':'')+
+        (showStart&&!c.lots?'<label class="sl"><span>Starting balance</span><input class="setst num" inputmode="numeric" placeholder="0"></label>':'')+
         (c.lots?'<label class="sl"><span>Lots/month</span><input class="setlpm num" inputmode="numeric" placeholder="0"></label>':'')+
         (showStart?'<label class="sl"><span>'+(c.lots?"Target (lot)":"Target")+'</span><input class="settg num" inputmode="numeric" placeholder="Optional"></label>'+
           '<label class="sl"><span>Target date</span><select class="setdm"></select></label>':'')+
@@ -2526,6 +2599,12 @@ $("setSave").onclick=()=>{
   const pd=parseInt($("setPayday").value,10);
   if(!(pd>=1&&pd<=28)){ showToast("Payday must be between 1 and 28"); return; }
   const cfg=Object.assign({},CFG,{name:$("setName").value.trim(),gaji:numOf($("setGaji").value),payday:pd,cats,start,parents});
+  if(pd!==PAYDAY){
+    // tanggal gajian baru berlaku mulai periode berikutnya; periode lama tidak berubah
+    const nk=(()=>{ let [y,m]=periodKey(todayStr()).split("-").map(Number); m++; if(m>12){m=1;y++;} return y+"-"+pad(m); })();
+    cfg.paydayBase = PAYRULES.length ? PAYBASE : PAYDAY;
+    cfg.paydayRules = PAYRULES.filter(r=>r.from<nk).concat([{from:nk,day:pd}]);
+  }
   const goals={}; draft.forEach(c=>{ if(c.save){ const t=c._target!=null?c._target:((GOALS[c.id]||{}).target||0), d=c._due!=null?c._due:((GOALS[c.id]||{}).due||""); const l=c._lpm!=null?c._lpm:((GOALS[c.id]||{}).lpm||0); if(t||l) goals[c.id]={target:t,due:d,lpm:l}; } });
   localStorage.setItem(GOAL_KEY,JSON.stringify(goals));
   localStorage.setItem(CFG_KEY,JSON.stringify(cfg));
@@ -2612,7 +2691,7 @@ const mLabel=k=>BLN3[+k.slice(5)-1]+" "+k.slice(0,4);
 const dur=n=>{ const y=Math.floor(n/12), m=n%12; return ((y?y+(y>1?" yrs":" yr"):"")+(y&&m?" ":"")+(m?m+" mo":""))||"this month"; };
 const lotNum=v=>{ const n=parseFloat(String(v||"").replace(",",".")); return isFinite(n)&&n>0?Math.round(n*10)/10:0; };
 function catBal(c){
-  if(c.lots){ let t=lotStart(c); all.forEach(x=>{ if(x.cat===c.id) t+=x.lot||0; }); return t; }
+  if(c.lots) return lotsOwned(c);
   let t=START[c.id]||0; all.forEach(x=>{ if(x.cat===c.id) t+=x.amount; }); return t;
 }
 function lotPrice(c){ let a=0,l=0; all.forEach(x=>{ if(x.cat===c.id&&x.lot>0){ a+=x.amount; l+=x.lot; } }); return l?a/l:0; }
@@ -2734,9 +2813,9 @@ var _hSlide=0;
   const pos=(dx,anim)=>{ T.style.transition=anim?"transform .38s cubic-bezier(.22,.8,.24,1)":"none"; T.style.transform="translate3d("+(-_hSlide*(w()+GAP)+dx)+"px,0,0)"; };
   const fit=()=>{ S.style.height=""; };
   window.fitSlides=fit;
-  const go=i=>{ i=Math.max(0,Math.min(slides.length-1,i)); _hSlide=i; pos(0,true); dots.forEach((d,k)=>d.classList.toggle("on",k===i)); $("hPrev").disabled=i===0; $("hNext").disabled=i===slides.length-1; const dd=$("dayDetail"); if(dd.innerHTML) dd.hidden=i!==1; const pd=$("pieDetail"); if(pd.innerHTML) pd.hidden=i!==0; fit(); };
+  const go=i=>{ i=Math.max(0,Math.min(slides.length-1,i)); _hSlide=i; pos(0,true); dots.forEach((d,k)=>d.classList.toggle("on",k===i)); $("hSwapL").textContent = i===0 ? "Daily" : "Groups"; const dd=$("dayDetail"); if(dd.innerHTML) dd.hidden=i!==1; const pd=$("pieDetail"); if(pd.innerHTML) pd.hidden=i!==0; fit(); };
   dots.forEach((d,k)=>d.onclick=()=>go(k));
-  $("hPrev").onclick=()=>go(_hSlide-1); $("hNext").onclick=()=>go(_hSlide+1);
+  $("hSwap").onclick=()=>go(_hSlide===0?1:0);
   slides.forEach(sl=>new ResizeObserver(fit).observe(sl));
   addEventListener("resize",()=>pos(0,false));
   let st=null;
@@ -2760,7 +2839,7 @@ var _hSlide=0;
   S.addEventListener("pointerup",end); S.addEventListener("pointercancel",end);
   // klik yang terjadi tepat setelah menggeser jangan dianggap ketukan
   S.addEventListener("click",e=>{ if(S._swiped&&Date.now()-S._swiped<300){ e.stopPropagation(); e.preventDefault(); } },true);
-  pos(0,false); $("hPrev").disabled=true;
+  pos(0,false);
 })();
 
 // ===== Pilih periode (History)
@@ -2795,13 +2874,14 @@ function openEdit(t){
   sel.value=t.cat; editId=t.id;
   $("sIcon").style.setProperty("--cc",catColor(t.cat)); $("sIcon").innerHTML=catIcon(t.cat);
   $("sKind").textContent="Edit · "+(c.income ? "Income" : c.save ? "Savings & stocks" : "Expense"); $("sT").textContent=c.name;
-  $("lotWrap").hidden=!c.lots; if(c.lots){ $("lot").value=String(Math.abs(t.lot||0)); $("lot").dataset.fresh="1"; }
+  $("lotWrap").hidden=true;
   wdMode = !!(c.save && t.amount<0); $("wSeg").hidden=true; wdDraw();
   $("amt").value=plain(Math.abs(t.amount)); $("note").value=t.note||"";
   $("date").value=t.date; syncDate();
   $("sMsg").textContent=""; $("save").textContent="Update"; $("save").disabled=!db;
   $("sForm").hidden=false; $("sDone").hidden=true;
   document.body.classList.add("editing");
+  $("sDel").hidden=false; $("sIcon").classList.add("cpick"); $("sIcon").setAttribute("aria-label","Change category");
   $("sheet").hidden=false; npSet(null); dockPad();
   try{ $("amt").focus({preventScroll:true}); }catch(e){}
 }
@@ -2840,26 +2920,28 @@ document.querySelectorAll("#wSeg button").forEach(b=>b.addEventListener("mousedo
 
 // ===== Cairkan tabungan / jual saham dari Goals -> otomatis masuk Balance
 var wdCat=null;
+// jumlah lot saham diisi manual di Goals (tidak dari transaksi)
+function lotsMap(){ try{ return JSON.parse(localStorage.getItem("fa_lots"))||{}; }catch(e){ return {}; } }
+function lotsOwned(c){ const m=lotsMap(); if(m[c.id]!=null) return m[c.id]; return lotStart(c)+all.filter(x=>x.cat===c.id).reduce((a,x)=>a+(x.lot||0),0); }
 function wdBalance(c){
-  if(c.lots) return lotStart(c)+all.filter(x=>x.cat===c.id).reduce((a,x)=>a+(x.lot||0),0);
   return (START[c.id]||0)+all.filter(x=>x.cat===c.id).reduce((a,x)=>a+x.amount,0);
 }
 function openWithdraw(id){
   const c=CAT[id]; if(!c) return; wdCat=c;
   const bal=wdBalance(c);
   $("wdIcon").style.setProperty("--cc",catColor(id)); $("wdIcon").innerHTML=catIcon(id);
-  $("wdKind").textContent = c.lots ? "Sell to balance" : "Withdraw to balance";
+  $("wdKind").textContent = c.lots ? "Stock" : "Withdraw to balance";
   $("wdT").textContent=c.name;
-  $("wdBalL").textContent = c.lots ? "You own" : "Available";
-  $("wdBal").textContent = c.lots ? bal.toLocaleString("id-ID")+" lot" : rp(bal);
+  $("wdBalL").textContent = c.lots ? "Invested" : "Available";
+  $("wdBal").textContent = rp(bal);
   $("wdLotWrap").hidden=!c.lots; $("wdQuick").hidden=!!c.lots;
-  $("wdAmtL").textContent = c.lots ? "Sale amount received (Rp)" : "Amount (Rp)";
-  $("wdLot").value=""; $("wdAmt").value=""; $("wdNote").value=""; $("wdMsg").textContent="";
-  $("wdGo").textContent = c.lots ? "Sell" : "Withdraw";
-  $("wdGo").disabled = !db || bal<=0;
-  if(bal<=0) $("wdMsg").textContent = c.lots ? "No lots to sell yet." : "Nothing saved here yet.";
+  $("wdAmtL").textContent = c.lots ? "Sold for (Rp) · optional" : "Amount (Rp)";
+  $("wdLot").value = c.lots ? String(lotsOwned(c)) : ""; $("wdAmt").value=""; $("wdNote").value=""; $("wdMsg").textContent="";
+  $("wdGo").textContent = c.lots ? "Save" : "Withdraw";
+  $("wdGo").disabled = !db || (!c.lots && bal<=0);
+  if(!c.lots && bal<=0) $("wdMsg").textContent = "Nothing saved here yet.";
   $("wdModal").hidden=false;
-  setTimeout(()=>{ try{ (c.lots?$("wdLot"):$("wdAmt")).focus(); }catch(e){} },60);
+  if(!c.lots) setTimeout(()=>{ try{ $("wdAmt").focus(); }catch(e){} },60);
 }
 $("wdClose").onclick=()=>{ $("wdModal").hidden=true; };
 $("wdModal").addEventListener("click",e=>{ if(e.target.id==="wdModal") $("wdModal").hidden=true; });
@@ -2868,18 +2950,22 @@ $("wdQuick").querySelectorAll("button").forEach(b=>b.onclick=()=>{ if(!wdCat) re
 $("wdGo").onclick=async()=>{
   const c=wdCat; if(!c||!db) return;
   const bal=wdBalance(c), amount=parseAmount($("wdAmt").value);
-  let lot=0;
-  if(c.lots){ lot=parseInt($("wdLot").value||"0",10); if(!(lot>0)){ $("wdMsg").textContent="Enter how many lots you sold."; return; } if(lot>bal){ $("wdMsg").textContent="You only have "+bal+" lot."; return; } }
+  if(c.lots){
+    const lot=parseInt($("wdLot").value||"0",10);
+    if(!(lot>=0)){ $("wdMsg").textContent="Enter the number of lots you own."; return; }
+    const lotChanged = lot!==lotsOwned(c);
+    if(lotChanged){ const m=lotsMap(); m[c.id]=lot; try{ localStorage.setItem("fa_lots",JSON.stringify(m)); }catch(e){} }
+    if(!(amount>0)){ $("wdModal").hidden=true; render(); showToast(lotChanged?"Updated · "+c.name+" "+lot+" lot":"No changes"); return; }
+  }
   if(!isFinite(amount)||amount<=0){ $("wdMsg").textContent="Enter an amount."; return; }
   if(!c.lots && amount>bal){ $("wdMsg").textContent="Only "+rp(Math.max(0,bal))+" available."; return; }
-  $("mT").textContent = c.lots ? "Sell these lots?" : "Withdraw to balance?"; $("mYes").textContent = c.lots ? "Yes, sell" : "Yes, withdraw"; $("mYes").classList.add("ok");
+  $("mT").textContent = c.lots ? "Add sale to balance?" : "Withdraw to balance?"; $("mYes").textContent = c.lots ? "Yes, sell" : "Yes, withdraw"; $("mYes").classList.add("ok");
   $("wdModal").hidden=true;
-  const ok=await askConfirm(c.name, "+"+rp(amount), c.lots ? "Sell "+lot+" lot · goes into your balance" : "Goes into your balance");
+  const ok=await askConfirm(c.name, "+"+rp(amount), c.lots ? "Sale money goes into your balance" : "Goes into your balance");
   $("mT").textContent="Delete this entry?"; $("mYes").textContent="Yes, delete"; $("mYes").classList.remove("ok");
   if(!ok){ $("wdModal").hidden=false; return; }
   const date=todayStr();
   const doc={cat:c.id,amount:-amount,date,month:periodKey(date),note:$("wdNote").value.trim(),createdAt:new Date().toISOString()};
-  if(c.lots) doc.lot=-lot;
   try{
     const ref=await db.collection("tx").add(doc);
     all.unshift(Object.assign({id:ref&&ref.id||("t"+Date.now())},doc));
@@ -2921,6 +3007,37 @@ $("hq").addEventListener("input",runSearch);
 $("hq").addEventListener("keydown",e=>{ if(e.key==="Enter") $("hq").blur(); });
 $("hqx").onclick=()=>{ $("hq").value=""; runSearch(); };
 document.querySelectorAll("#hScope button").forEach(b=>b.onclick=()=>{ hqScope=b.dataset.s; runSearch(); });
+
+// ===== Edit dari Home: ganti kategori lewat ikon, hapus lewat ikon sampah
+$("sIcon").addEventListener("click",()=>{
+  if(!editId) return;
+  const t=all.find(x=>x.id===editId); if(!t) return;
+  const inc=!!(CAT[t.cat]&&CAT[t.cat].income), L=$("cpList"); L.innerHTML="";
+  const groups=inc?[["Pemasukan","Income"]]:[["Fleksibel","Flexible expenses"],["Tetap","Fixed expenses"],["Tabungan","Savings & stocks"]];
+  groups.forEach(([g,title])=>{
+    const cats=CATS.filter(c=>c.grp===g); if(!cats.length) return;
+    const h=document.createElement("div"); h.className="cphead"; h.textContent=title; L.appendChild(h);
+    const grid=document.createElement("div"); grid.className="cpgrid";
+    cats.forEach(c=>{
+      const b=document.createElement("button"); b.type="button"; b.className="cptile"+(c.id===sel.value?" on":"");
+      b.innerHTML='<span class="av" style="--cc:'+catColor(c.id)+'">'+catIcon(c.id)+'</span><span class="cpn"></span>';
+      b.querySelector(".cpn").textContent=c.name;
+      b.onclick=()=>{ sel.value=c.id; $("sIcon").style.setProperty("--cc",catColor(c.id)); $("sIcon").innerHTML=catIcon(c.id); $("sT").textContent=c.name; if(!c.save) wdMode=false; wdDraw(); $("cpModal").hidden=true; };
+      grid.appendChild(b);
+    });
+    L.appendChild(grid);
+  });
+  $("cpModal").hidden=false;
+});
+$("cpClose").onclick=()=>$("cpModal").hidden=true;
+$("cpModal").addEventListener("click",e=>{ if(e.target.id==="cpModal") $("cpModal").hidden=true; });
+$("sDel").onclick=async()=>{
+  const t=all.find(x=>x.id===editId); if(!t) return;
+  const wd=isSave(t)&&t.amount<0;
+  const ok=await askConfirm(catName(t.cat), ((isIncome(t)||wd)?"+":"")+rp(Math.abs(t.amount)), dayLabel(t.date)+(t.note?" · "+t.note:""));
+  if(!ok) return;
+  try{ await db.collection("tx").doc(t.id).delete(); all=all.filter(x=>x.id!==t.id); closeSheet(); render(); resync(); showToast("Deleted"); }catch(e){ showToast("Couldn't delete. Try again."); }
+};
 </script>
 
 </body>
