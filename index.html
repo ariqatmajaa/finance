@@ -2010,7 +2010,7 @@ function renderData(mk, txs, by, spend, save, extra, pre){
   const GRPS=[["Fleksibel","Flexible"],["Tetap","Fixed"],["Tabungan","Invest"]];
   GRPS.forEach(([g,title])=>{
     const inv = g==="Tabungan";
-    const cats = CATS.filter(c=>(inv ? c.save : (c.grp===g && !c.save && !c.income)) && (c.budget>0 || (by[c.id]||0)>0));
+    const cats = CATS.filter(c=>(inv ? c.save : (c.grp===g && !c.save && !c.income)));
     if(!cats.length) return;
     if(inv){
       // ringkasan khusus invest, tepat di atas bagian Invest
@@ -2024,9 +2024,10 @@ function renderData(mk, txs, by, spend, save, extra, pre){
     const grid=document.createElement("div"); grid.className="bgrid"; sec.appendChild(grid);
     cats.forEach(c=>{
       const used=by[c.id]||0;
-      const pct = c.budget ? used/c.budget*100 : 0;
+      // budget 0: kalau tetap dipakai berarti langsung lewat (100%+)
+      const pct = c.budget ? used/c.budget*100 : (used>0 ? 100 : 0);
       // invest: makin penuh makin bagus, jadi selalu hijau
-      const tone = inv || !c.budget ? "ok" : pct>=100 ? "bad" : pct>=90 ? "warn" : "ok";
+      const tone = inv ? "ok" : (!c.budget ? (used>0 ? "bad" : "ok") : pct>=100 ? "bad" : pct>=90 ? "warn" : "ok");
       // kumulatif per hari untuk garis kecil
       const per={}; txs.forEach(t=>{ if(t.cat===c.id) per[t.date]=(per[t.date]||0)+t.amount; });
       let acc=0; const cum=pdays.map((d,i)=>{ acc+=per[d]||0; return i<=lastI?acc:null; }).filter(v=>v!==null);
@@ -2041,7 +2042,7 @@ function renderData(mk, txs, by, spend, save, extra, pre){
       const end = pts.length ? pts[pts.length-1] : null;
       const el=document.createElement("button"); el.type="button"; el.className="bcard "+tone; el.style.setProperty("--cc",catColor(c.id));
       el.innerHTML='<div class="bc-h"><span class="av mini" style="--cc:'+catColor(c.id)+'">'+catIcon(c.id)+'</span><span class="bc-n"></span></div>'+
-        '<div class="bc-f"><span class="num">'+plain(used)+(c.budget?'<em> / '+plain(c.budget)+'</em>':'<em> no limit</em>')+'</span></div>'+
+        '<div class="bc-f"><span class="num">'+plain(used)+'<em> / '+plain(c.budget||0)+'</em>'+'</span></div>'+
         '<div class="bar"><i style="width:'+Math.min(100,pct)+'%"></i></div>';
       el.querySelector(".bc-n").textContent=c.name;
       el.onclick=()=>openCatList(c.id, txs);
