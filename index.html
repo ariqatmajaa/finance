@@ -1132,6 +1132,13 @@ body.setdirty #p-settings{padding-bottom:84px}
 .plead{stroke-width:1.5;opacity:.7}
 .pie{width:min(100%,330px)!important}
 .wdbal[hidden]{display:none!important}
+
+.bsum .bst{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink);padding:0 10px 10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.bdot{width:8px;height:8px;border-radius:50%;flex:none}
+.bdot.sp{background:var(--bad)}
+.bdot.iv{background:var(--accent)}
+.bsum.isum{margin-top:28px!important;position:relative}
+.bsum.isum::before{content:"";position:absolute;left:0;right:0;top:-15px;border-top:1px dashed var(--line)}
 </style>
 </head>
 <body>
@@ -2011,7 +2018,7 @@ function renderData(mk, txs, by, spend, save, extra, pre){
   const bTot=bCats.reduce((a,c)=>a+(c.budget||0),0), bUsed=bCats.reduce((a,c)=>a+(by[c.id]||0),0);
   const bs=document.createElement("div"); bs.className="bsum";
   const bpc=bTot?bUsed/bTot*100:0, btone=bpc>=100?"bad":bpc>=90?"warn":"ok";
-  bs.innerHTML='<div class="bsr"><span>Spent</span><b class="num '+btone+'">'+rp(bUsed)+'</b></div><div class="bsr"><span>Budget</span><b class="num">'+rp(bTot)+'</b></div>';
+  bs.innerHTML='<div class="bst"><i class="bdot sp"></i>Spending · Flexible + Fixed</div><div class="bsr"><span>Spent</span><b class="num '+btone+'">'+rp(bUsed)+'</b></div><div class="bsr"><span>Budget</span><b class="num">'+rp(bTot)+'</b></div>';
   b.appendChild(bs);
   const pdays = periodDays(bY,bM-1), tIdx = pdays.indexOf(todayStr());
   const lastI = tIdx>=0 ? tIdx : (pdays[0]>todayStr() ? -1 : pdays.length-1);
@@ -2024,7 +2031,7 @@ function renderData(mk, txs, by, spend, save, extra, pre){
       // ringkasan khusus invest, tepat di atas bagian Invest
       const iTot=cats.reduce((a,c)=>a+(c.budget||0),0), iUsed=cats.reduce((a,c)=>a+(by[c.id]||0),0);
       const is=document.createElement("div"); is.className="bsum isum";
-      is.innerHTML='<div class="bsr"><span>Spent</span><b class="num">'+rp(iUsed)+'</b></div><div class="bsr"><span>Budget</span><b class="num">'+rp(iTot)+'</b></div>';
+      is.innerHTML='<div class="bst"><i class="bdot iv"></i>Invest · Savings & stocks</div><div class="bsr"><span>Spent</span><b class="num">'+rp(iUsed)+'</b></div><div class="bsr"><span>Budget</span><b class="num">'+rp(iTot)+'</b></div>';
       b.appendChild(is);
     }
     const sec=document.createElement("div"); sec.className="sec";
