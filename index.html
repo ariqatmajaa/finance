@@ -1125,6 +1125,12 @@ body.setdirty #p-settings{padding-bottom:84px}
 .hswap{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .hswap svg{width:16px;height:16px;color:var(--accent)}
 .hswap:active{background:var(--surface2)}
+
+.sheet .sx.strash{background:var(--bad-soft)!important;color:var(--bad)!important}
+.sheet .sx.sclose svg{width:18px;height:18px}
+.sheet .sx.sclose,.sheet .sx.strash{display:flex;align-items:center;justify-content:center;padding:0}
+.plead{stroke-width:1.5;opacity:.7}
+.pie{width:min(100%,330px)!important}
 </style>
 </head>
 <body>
@@ -1297,7 +1303,7 @@ body.setdirty #p-settings{padding-bottom:84px}
         <span class="av" id="sIcon"></span>
         <div class="stx"><div class="sk" id="sKind">Expense</div><div class="st" id="sT">—</div></div>
         <button type="button" class="sx strash" id="sDel" aria-label="Delete transaction" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 14h10l1-14M10 11v6M14 11v6" fill="none"></path></svg></button>
-        <button type="button" class="sx" id="sClose" aria-label="Close">✕</button>
+        <button type="button" class="sx sclose" id="sClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none"></path></svg></button>
       </div>
       <form id="f" autocomplete="off">
         <label class="full">
@@ -2761,13 +2767,20 @@ function renderPie(items, spend){
   } else groups=items.map(it=>({id:it.c.id,name:it.c.name,color:catColor(it.c.id),icon:it.c.icon||"dots",v:it.v,cats:[it]}));
   if(pieSel && !groups.find(g=>g.id===pieSel)) pieSel=null;
   const R=80, CIRC=2*Math.PI*R, GAP=groups.length>1?2:0; let off=0, segs="", badges="";
+  const placed=[], BR=14;
   groups.forEach((g,i)=>{ const len=g.v/spend*CIRC, draw=Math.max(.5,len-GAP);
     segs+=`<circle class="seg" data-i="${i}" cx="110" cy="110" r="${R}" fill="none" stroke="${g.color}" stroke-width="22" stroke-dasharray="${draw} ${CIRC-draw}" stroke-dashoffset="${-off}" transform="rotate(-90 110 110)"></circle>`;
-    if(g.v/spend>=0.06){ const a=(off+len/2)/CIRC*2*Math.PI-Math.PI/2, x=(110+R*Math.cos(a)).toFixed(1), y=(110+R*Math.sin(a)).toFixed(1);
-      badges+=`<g class="pbadge" data-i="${i}" transform="translate(${x} ${y})"><circle r="16"></circle><svg x="-9.5" y="-9.5" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="${g.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:${g.color}">${ICON[g.icon]||ICON.dots}</svg></g>`; }
+    // ikon untuk setiap potongan; kalau terlalu rapat dengan ikon lain, diletakkan di luar lingkaran
+    if(g.v/spend>=0.012){ const a=(off+len/2)/CIRC*2*Math.PI-Math.PI/2;
+      let pos=null;
+      for(const rr of (g.v/spend>=0.06?[R, R+32, R+56]:[R+32, R+56, R+80])){ const px=110+rr*Math.cos(a), py=110+rr*Math.sin(a); if(placed.every(q=>Math.hypot(q[0]-px,q[1]-py)>=BR*2+2)){ pos=[px,py,rr]; break; } }
+      if(pos){ placed.push(pos);
+      const x=pos[0].toFixed(1), y=pos[1].toFixed(1);
+      if(pos[2]>R) badges+=`<line class="plead" x1="${(110+(R+11)*Math.cos(a)).toFixed(1)}" y1="${(110+(R+11)*Math.sin(a)).toFixed(1)}" x2="${(110+(pos[2]-BR)*Math.cos(a)).toFixed(1)}" y2="${(110+(pos[2]-BR)*Math.sin(a)).toFixed(1)}" stroke="${g.color}"></line>`;
+      badges+=`<g class="pbadge" data-i="${i}" transform="translate(${x} ${y})"><circle r="${BR}"></circle><svg x="-8.5" y="-8.5" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${g.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:${g.color}">${ICON[g.icon]||ICON.dots}</svg></g>`; } }
     off+=len; });
   P.innerHTML=`<div class="ovhead"><div><div class="ovk">${PARENTS.length?"By parent category":"By category"}</div><div class="ovv num">${rp(spend)}</div></div><span class="ovpill">Total</span></div>
-   <div class="pwrap"><svg class="donut pie" viewBox="-6 -6 232 232" role="img" aria-label="Spending by parent category">
+   <div class="pwrap"><svg class="donut pie" viewBox="-62 -62 344 344" role="img" aria-label="Spending by parent category">
     <circle cx="110" cy="110" r="${R}" fill="none" stroke="var(--track)" stroke-width="22"></circle>${segs}${badges}
     <text x="110" y="104" text-anchor="middle" class="pcl"></text><text x="110" y="126" text-anchor="middle" class="pcv num"></text><text x="110" y="144" text-anchor="middle" class="pcl pcp"></text>
    </svg></div>`;
