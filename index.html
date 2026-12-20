@@ -1080,7 +1080,7 @@ body.setdirty #p-settings{padding-bottom:84px}
 .wdbody label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
 .wdbody label[hidden]{display:none}
 .wdbody input{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:17px;padding:0 12px}
-#wdAmt,#wdLot{text-align:right;font-weight:600}
+#wdAmt,#wdLot,#wdInv{text-align:right;font-weight:600}
 .wdquick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .wdquick[hidden]{display:none}
 .wdquick button{font:inherit;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);border:0;border-radius:10px;padding:9px 0;cursor:pointer}
@@ -1131,6 +1131,7 @@ body.setdirty #p-settings{padding-bottom:84px}
 .sheet .sx.sclose,.sheet .sx.strash{display:flex;align-items:center;justify-content:center;padding:0}
 .plead{stroke-width:1.5;opacity:.7}
 .pie{width:min(100%,330px)!important}
+.wdbal[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -1360,6 +1361,7 @@ body.setdirty #p-settings{padding-bottom:84px}
     <div class="clhead"><span class="av" id="wdIcon"></span><div class="stx"><div class="sk" id="wdKind">Withdraw to balance</div><div class="st" id="wdT"></div></div><button type="button" class="sx" id="wdClose" aria-label="Close">✕</button></div>
     <div class="wdbody">
       <div class="wdbal"><span id="wdBalL">Available</span><b class="num" id="wdBal"></b></div>
+      <label id="wdInvWrap">Total invested (Rp)<input id="wdInv" class="num" inputmode="numeric" placeholder="0" autocomplete="off"></label>
       <label id="wdLotWrap">Lots owned<input id="wdLot" class="num" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>
       <label><span id="wdAmtL">Amount (Rp)</span><input id="wdAmt" class="num" inputmode="numeric" placeholder="0" autocomplete="off"></label>
       <div class="wdquick" id="wdQuick"><button type="button" data-p="25">25%</button><button type="button" data-p="50">50%</button><button type="button" data-p="100">All</button></div>
@@ -2362,6 +2364,7 @@ function backupData(){
   const data={app:"finance-ariq",version:1,exportedAt:new Date().toISOString(),cfg:CFG,tx:LocalDB.all()};
   try{ const g=localStorage.getItem("fa_goals_v3"); if(g) data.goals=JSON.parse(g); }catch(e){}
   try{ const l=localStorage.getItem("fa_lots"); if(l) data.lots=JSON.parse(l); }catch(e){}
+  try{ const v=localStorage.getItem("fa_invested"); if(v) data.invested=JSON.parse(v); }catch(e){}
   const d=new Date(); const name="finance-backup-"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+".json";
   const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});
   const file=new File([blob],name,{type:"application/json"});
@@ -2381,7 +2384,7 @@ $("rsFile").addEventListener("change",async e=>{
     $("mT").textContent="Delete this entry?"; $("mYes").textContent="Yes, delete";
     if(!ok2) return;
     localStorage.setItem(CFG_KEY,JSON.stringify(Object.assign({},CFG,data.cfg)));
-    if(data.goals&&!Array.isArray(data.goals)) localStorage.setItem("fa_goals_v3",JSON.stringify(data.goals)); if(data.lots) localStorage.setItem("fa_lots",JSON.stringify(data.lots));
+    if(data.goals&&!Array.isArray(data.goals)) localStorage.setItem("fa_goals_v3",JSON.stringify(data.goals)); if(data.lots) localStorage.setItem("fa_lots",JSON.stringify(data.lots)); if(data.invested) localStorage.setItem("fa_invested",JSON.stringify(data.invested));
     location.reload(); return;
   }
   $("mT").textContent="Restore data?"; $("mYes").textContent="Yes, restore";
@@ -2390,7 +2393,7 @@ $("rsFile").addEventListener("change",async e=>{
   if(!ok) return;
   localStorage.setItem(CFG_KEY,JSON.stringify(data.cfg||{}));
   localStorage.setItem(TX_KEY,JSON.stringify(data.tx));
-  if(data.goals&&!Array.isArray(data.goals)) localStorage.setItem("fa_goals_v3",JSON.stringify(data.goals)); if(data.lots) localStorage.setItem("fa_lots",JSON.stringify(data.lots));
+  if(data.goals&&!Array.isArray(data.goals)) localStorage.setItem("fa_goals_v3",JSON.stringify(data.goals)); if(data.lots) localStorage.setItem("fa_lots",JSON.stringify(data.lots)); if(data.invested) localStorage.setItem("fa_invested",JSON.stringify(data.invested));
   location.reload();
 });
 $("goRestore").onclick=()=>setTab("profil");
@@ -2937,7 +2940,11 @@ var wdCat=null;
 // jumlah lot saham diisi manual di Goals (tidak dari transaksi)
 function lotsMap(){ try{ return JSON.parse(localStorage.getItem("fa_lots"))||{}; }catch(e){ return {}; } }
 function lotsOwned(c){ const m=lotsMap(); if(m[c.id]!=null) return m[c.id]; return lotStart(c)+all.filter(x=>x.cat===c.id).reduce((a,x)=>a+(x.lot||0),0); }
+// total uang di saham: diisi manual sekali, lalu setoran/penjualan sesudahnya ikut menambah/mengurangi
+function invMap(){ try{ return JSON.parse(localStorage.getItem("fa_invested"))||{}; }catch(e){ return {}; } }
+function investedOf(c){ const m=invMap()[c.id]; if(m) return m.base+all.filter(x=>x.cat===c.id&&(x.createdAt||"")>m.at).reduce((a,x)=>a+x.amount,0); return (START[c.id]||0)+all.filter(x=>x.cat===c.id).reduce((a,x)=>a+x.amount,0); }
 function wdBalance(c){
+  if(c.lots) return investedOf(c);
   return (START[c.id]||0)+all.filter(x=>x.cat===c.id).reduce((a,x)=>a+x.amount,0);
 }
 function openWithdraw(id){
@@ -2948,7 +2955,8 @@ function openWithdraw(id){
   $("wdT").textContent=c.name;
   $("wdBalL").textContent = c.lots ? "Invested" : "Available";
   $("wdBal").textContent = rp(bal);
-  $("wdLotWrap").hidden=!c.lots; $("wdQuick").hidden=!!c.lots;
+  $("wdLotWrap").hidden=!c.lots; $("wdQuick").hidden=!!c.lots; $("wdInvWrap").hidden=!c.lots;
+  $("wdBal").parentElement.hidden=!!c.lots; $("wdInv").value = c.lots ? plain(Math.max(0,bal)) : "";
   $("wdAmtL").textContent = c.lots ? "Sold for (Rp) · optional" : "Amount (Rp)";
   $("wdLot").value = c.lots ? String(lotsOwned(c)) : ""; $("wdAmt").value=""; $("wdNote").value=""; $("wdMsg").textContent="";
   $("wdGo").textContent = c.lots ? "Save" : "Withdraw";
@@ -2959,6 +2967,7 @@ function openWithdraw(id){
 }
 $("wdClose").onclick=()=>{ $("wdModal").hidden=true; };
 $("wdModal").addEventListener("click",e=>{ if(e.target.id==="wdModal") $("wdModal").hidden=true; });
+$("wdInv").addEventListener("input",()=>{ const el=$("wdInv"), d=el.value.replace(/\D/g,"").replace(/^0+(?=\d)/,"").slice(0,13); el.value=d?Number(d).toLocaleString("id-ID"):""; });
 $("wdAmt").addEventListener("input",()=>{ const el=$("wdAmt"), d=el.value.replace(/\D/g,"").replace(/^0+(?=\d)/,"").slice(0,12); el.value=d?Number(d).toLocaleString("id-ID"):""; $("wdMsg").textContent=""; });
 $("wdQuick").querySelectorAll("button").forEach(b=>b.onclick=()=>{ if(!wdCat) return; const bal=Math.max(0,wdBalance(wdCat)); $("wdAmt").value=plain(Math.floor(bal*+b.dataset.p/100)); $("wdMsg").textContent=""; });
 $("wdGo").onclick=async()=>{
@@ -2969,7 +2978,9 @@ $("wdGo").onclick=async()=>{
     if(!(lot>=0)){ $("wdMsg").textContent="Enter the number of lots you own."; return; }
     const lotChanged = lot!==lotsOwned(c);
     if(lotChanged){ const m=lotsMap(); m[c.id]=lot; try{ localStorage.setItem("fa_lots",JSON.stringify(m)); }catch(e){} }
-    if(!(amount>0)){ $("wdModal").hidden=true; render(); showToast(lotChanged?"Updated · "+c.name+" "+lot+" lot":"No changes"); return; }
+    const inv=parseAmount($("wdInv").value||"0"), invChanged = isFinite(inv) && inv!==investedOf(c);
+    if(invChanged){ const m=invMap(); m[c.id]={base:inv,at:new Date().toISOString()}; try{ localStorage.setItem("fa_invested",JSON.stringify(m)); }catch(e){} }
+    if(!(amount>0)){ $("wdModal").hidden=true; render(); showToast((lotChanged||invChanged)?"Updated · "+c.name:"No changes"); return; }
   }
   if(!isFinite(amount)||amount<=0){ $("wdMsg").textContent="Enter an amount."; return; }
   if(!c.lots && amount>bal){ $("wdMsg").textContent="Only "+rp(Math.max(0,bal))+" available."; return; }
