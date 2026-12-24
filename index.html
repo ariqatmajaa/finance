@@ -1453,8 +1453,10 @@ const LocalDB=(()=>{
 const GAJI = CFG.gaji||0;
 // Gaji otomatis sudah tidak dipakai: gaji dicatat manual sebagai Income.
 // Periode yang sudah memakai gaji otomatis tetap dihitung seperti dulu supaya saldo lama tidak berubah.
-if(GAJI>0 && !CFG.gajiUntil) CFG.gajiUntil="__pending__";
-function gajiFor(k){ return (CFG.gajiUntil && CFG.gajiUntil!=="__pending__") ? (k<=CFG.gajiUntil ? GAJI : 0) : (CFG.gajiUntil==="__pending__" ? (k<=periodKey(todayStr()) ? GAJI : 0) : GAJI); }
+// Mulai periode yang sedang berjalan, gaji tidak lagi ditambahkan otomatis (dicatat manual sebagai Income).
+// Hanya periode yang sudah lewat yang tetap memakai gaji otomatis lama.
+if(GAJI>0 && !CFG.gajiEnd) CFG.gajiEnd="__pending__";
+function gajiFor(k){ const end = CFG.gajiEnd==="__pending__" ? prevKey(periodKey(todayStr())) : CFG.gajiEnd; return end && k<=end ? GAJI : 0; }
 const START = CFG.start||{};
 // saldo lot awal per saham; START.lot lama hanya untuk saham pertama
 const lotStart = c => START[c.id+"_lot"]!=null ? START[c.id+"_lot"] : (((CFG.cats||[]).find(x=>x.lots)||{}).id===c.id ? (START.lot||0) : 0);   // saldo awal kategori tabungan (disimpan di HP)
@@ -1941,7 +1943,7 @@ const START_KEY = (()=>{
 })();
 function carryOf(k){if(k in CARRY)return CARRY[k];if(k<=START_KEY)return 0;const p=prevKey(k);return gajiFor(p)+carryOf(p)-periodOut(p);}
 // simpan batas periode gaji otomatis sekali saja (periode berjalan = periode terakhir yang masih pakai gaji otomatis)
-if(CFG.gajiUntil==="__pending__"){ CFG.gajiUntil=periodKey(todayStr()); try{ localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); }catch(e){} }
+if(CFG.gajiEnd==="__pending__"){ CFG.gajiEnd=prevKey(periodKey(todayStr())); try{ localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); }catch(e){} }
 
 function render(){
   // Periode berjalan untuk Data, Grafik, Profil
