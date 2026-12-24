@@ -1139,6 +1139,31 @@ body.setdirty #p-settings{padding-bottom:84px}
 .pbadge svg .f{fill:#fff;fill-opacity:.28;stroke:none}
 .pbadge circle{display:none}
 .pie.act .seg.on{stroke-width:36px}
+
+/* Reset data */
+.rstbtn span{color:var(--bad)}
+.rstbody{display:flex;flex-direction:column;gap:10px;padding:4px 2px 6px;max-height:70vh;overflow-y:auto}
+.rstbody > *{flex:none}
+.rstopt{display:flex!important;flex-direction:row!important;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);cursor:pointer}
+.rstopt input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--bad);flex:none}
+.rstopt span{display:flex;flex-direction:column;gap:3px}
+.rstopt b{font-size:15px;color:var(--ink)}
+.rstopt small{font-size:12.5px;color:var(--muted);line-height:1.35}
+.rstopt.danger b{color:var(--bad)}
+.rstopt.off{opacity:.45}
+.rstsub{display:flex;flex-direction:column;gap:8px;margin:-2px 0 4px 32px}
+.rstsub[hidden],.rstrange[hidden]{display:none}
+.rstseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.rstseg button{font:inherit;font-size:13px;font-weight:600;color:var(--muted);background:none;border:0;border-radius:9px;padding:8px 0;cursor:pointer}
+.rstseg button[aria-pressed="true"]{background:var(--bad-soft);color:var(--bad)}
+.rstrange{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rstrange label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
+.rstrange input{height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:0 8px;min-width:0}
+.rstsum{font-size:13px;color:var(--bad);min-height:1em}
+.rstsum:empty{display:none}
+.rstbk{height:46px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.rstgo{height:50px;border:0;border-radius:14px;background:var(--bad);color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.rstgo:disabled{opacity:.35;cursor:default}
 </style>
 </head>
 <body>
@@ -1285,6 +1310,7 @@ body.setdirty #p-settings{padding-bottom:84px}
       <div class="rows">
         <button type="button" class="kv act" id="bkBtn"><span>Back up data</span><b>›</b></button>
         <button type="button" class="kv act" id="rsBtn"><span>Restore from backup</span><b>›</b></button>
+        <button type="button" class="kv act rstbtn" id="rstOpen"><span>Reset data</span><b>›</b></button>
       </div>
       <input type="file" id="rsFile" accept="application/json,.json" hidden>
     </div>
@@ -1360,6 +1386,24 @@ body.setdirty #p-settings{padding-bottom:84px}
   <div class="clbox">
     <div class="clhead"><div class="stx"><div class="sk">Edit</div><div class="st" id="cpT">Change category</div></div><button type="button" class="sx" id="cpClose" aria-label="Close">✕</button></div>
     <div class="cplist" id="cpList"></div>
+  </div>
+</div>
+
+<div class="clmodal" id="rstModal" hidden role="dialog" aria-modal="true" aria-labelledby="rstT">
+  <div class="clbox">
+    <div class="clhead"><div class="stx"><div class="sk">Data</div><div class="st" id="rstT">Reset data</div></div><button type="button" class="sx" id="rstClose" aria-label="Close">✕</button></div>
+    <div class="rstbody">
+      <label class="rstopt"><input type="checkbox" id="rstTx"><span><b>Transactions</b><small>Expenses, income, savings & withdrawals</small></span></label>
+      <div class="rstsub" id="rstTxSub" hidden>
+        <div class="rstseg" role="group"><button type="button" data-r="all" aria-pressed="true">All time</button><button type="button" data-r="range" aria-pressed="false">Date range</button></div>
+        <div class="rstrange" id="rstRange" hidden><label>From<input type="date" id="rstFrom"></label><label>To<input type="date" id="rstTo"></label></div>
+      </div>
+      <label class="rstopt"><input type="checkbox" id="rstCat"><span><b>Categories & goals</b><small>Your categories, parent categories, budgets, goal targets, lots and invested amounts. Default categories come back.</small></span></label>
+      <label class="rstopt danger"><input type="checkbox" id="rstAll"><span><b>Everything</b><small>Start from zero: all data, categories, name, payday and theme.</small></span></label>
+      <div class="rstsum" id="rstSum"></div>
+      <button type="button" class="rstbk" id="rstBk">Back up first</button>
+      <button type="button" class="rstgo" id="rstGo" disabled>Delete</button>
+    </div>
   </div>
 </div>
 
@@ -3072,6 +3116,66 @@ $("sDel").onclick=async()=>{
   const ok=await askConfirm(catName(t.cat), ((isIncome(t)||wd)?"+":"")+rp(Math.abs(t.amount)), dayLabel(t.date)+(t.note?" · "+t.note:""));
   if(!ok) return;
   try{ await db.collection("tx").doc(t.id).delete(); all=all.filter(x=>x.id!==t.id); closeSheet(); render(); resync(); showToast("Deleted"); }catch(e){ showToast("Couldn't delete. Try again."); }
+};
+
+// ===== Reset data: transaksi (semua / rentang tanggal), kategori, atau semuanya
+var rstMode="all";
+function rstCount(){
+  const tx=LocalDB.all();
+  if(!$("rstTx").checked && !$("rstAll").checked) return 0;
+  if($("rstAll").checked || rstMode==="all") return tx.length;
+  const f=$("rstFrom").value, t=$("rstTo").value; if(!f||!t) return 0;
+  return tx.filter(x=>x.date>=f && x.date<=t).length;
+}
+function rstUpdate(){
+  const all_=$("rstAll").checked;
+  ["rstTx","rstCat"].forEach(id=>{ $(id).disabled=all_; $(id).closest(".rstopt").classList.toggle("off",all_); });
+  $("rstTxSub").hidden = all_ || !$("rstTx").checked;
+  $("rstRange").hidden = rstMode!=="range";
+  document.querySelectorAll(".rstseg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.r===rstMode)));
+  const parts=[];
+  if(all_) parts.push("All app data will be deleted ("+rstCount()+" transactions).");
+  else{
+    if($("rstTx").checked){ const n=rstCount(); parts.push(rstMode==="range" ? (($("rstFrom").value&&$("rstTo").value) ? n+" transaction"+(n===1?"":"s")+" between "+dayLabel($("rstFrom").value)+" and "+dayLabel($("rstTo").value)+" will be deleted." : "Pick a start and end date.") : "All "+n+" transactions will be deleted."); }
+    if($("rstCat").checked) parts.push("Categories and goals go back to the defaults."+($("rstTx").checked?"":" Old transactions stay but lose their category."));
+  }
+  $("rstSum").textContent=parts.join(" ");
+  const ok = all_ || $("rstCat").checked || ($("rstTx").checked && (rstMode==="all" || ($("rstFrom").value && $("rstTo").value && $("rstFrom").value<=$("rstTo").value)));
+  $("rstGo").disabled=!ok;
+}
+$("rstOpen").onclick=()=>{ ["rstTx","rstCat","rstAll"].forEach(id=>$(id).checked=false); rstMode="all"; const t=todayStr(); $("rstFrom").value=t.slice(0,8)+"01"; $("rstTo").value=t; rstUpdate(); $("rstModal").hidden=false; };
+$("rstClose").onclick=()=>$("rstModal").hidden=true;
+$("rstModal").addEventListener("click",e=>{ if(e.target.id==="rstModal") $("rstModal").hidden=true; });
+["rstTx","rstCat","rstAll","rstFrom","rstTo"].forEach(id=>$(id).addEventListener("change",rstUpdate));
+document.querySelectorAll(".rstseg button").forEach(b=>b.onclick=()=>{ rstMode=b.dataset.r; rstUpdate(); });
+$("rstBk").onclick=()=>$("bkBtn").click();
+$("rstGo").onclick=async()=>{
+  const all_=$("rstAll").checked, n=rstCount();
+  $("mT").textContent="Delete permanently?"; $("mYes").textContent="Yes, delete";
+  $("rstModal").hidden=true;
+  const ok=await askConfirm("Reset data", all_ ? "Everything" : ($("rstTx").checked ? n+" transactions" : "Categories"), "This can't be undone. Make a backup first if you might need it.");
+  $("mT").textContent="Delete this entry?";
+  if(!ok){ $("rstModal").hidden=false; return; }
+  try{
+    if(all_){
+      Object.keys(localStorage).filter(k=>/^fa_/.test(k)||k==="kas_tab").forEach(k=>localStorage.removeItem(k));
+    } else {
+      if($("rstTx").checked){
+        const tx=LocalDB.all(), f=$("rstFrom").value, t=$("rstTo").value;
+        const keep = rstMode==="all" ? [] : tx.filter(x=>!(x.date>=f && x.date<=t));
+        localStorage.setItem(TX_KEY, JSON.stringify(keep));
+        if(rstMode==="all"){ const c=JSON.parse(localStorage.getItem(CFG_KEY)||"{}"); delete c.startKey; c.carry={}; localStorage.setItem(CFG_KEY,JSON.stringify(c)); }
+      }
+      if($("rstCat").checked){
+        const c=JSON.parse(localStorage.getItem(CFG_KEY)||"{}");
+        delete c.cats; delete c.parents; c.start={};
+        localStorage.setItem(CFG_KEY,JSON.stringify(c));
+        ["fa_goals_v3","fa_goals_v2","fa_lots","fa_invested"].forEach(k=>localStorage.removeItem(k));
+      }
+    }
+    showToast("Done");
+    setTimeout(()=>location.reload(),400);
+  }catch(e){ showToast("Couldn't reset. Try again."); }
 };
 </script>
 
