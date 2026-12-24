@@ -1254,7 +1254,7 @@ body.setdirty #p-settings{padding-bottom:84px}
       <h2>Profile</h2>
       <div class="card setform">
         <label>Name<input id="setName" placeholder="Your name"></label>
-        <label>Salary per month (Rp)<input id="setGaji" class="num" inputmode="numeric" placeholder="0"></label>
+        <label hidden>Salary per month (Rp)<input id="setGaji" class="num" inputmode="numeric" placeholder="0"></label>
         <label>Payday (date, 1–28)<input id="setPayday" class="num" inputmode="numeric" placeholder="1" maxlength="2"></label>
       </div>
     </div>
@@ -1451,6 +1451,10 @@ const LocalDB=(()=>{
   return {collection:()=>q,doc:()=>({onSnapshot(){return()=>{}},set:async()=>{}}),all:load,replace:save};
 })();
 const GAJI = CFG.gaji||0;
+// Gaji otomatis sudah tidak dipakai: gaji dicatat manual sebagai Income.
+// Periode yang sudah memakai gaji otomatis tetap dihitung seperti dulu supaya saldo lama tidak berubah.
+if(GAJI>0 && !CFG.gajiUntil) CFG.gajiUntil="__pending__";
+function gajiFor(k){ return (CFG.gajiUntil && CFG.gajiUntil!=="__pending__") ? (k<=CFG.gajiUntil ? GAJI : 0) : (CFG.gajiUntil==="__pending__" ? (k<=periodKey(todayStr()) ? GAJI : 0) : GAJI); }
 const START = CFG.start||{};
 // saldo lot awal per saham; START.lot lama hanya untuk saham pertama
 const lotStart = c => START[c.id+"_lot"]!=null ? START[c.id+"_lot"] : (((CFG.cats||[]).find(x=>x.lots)||{}).id===c.id ? (START.lot||0) : 0);   // saldo awal kategori tabungan (disimpan di HP)
@@ -1935,7 +1939,9 @@ const START_KEY = (()=>{
   try{ localStorage.setItem(CFG_KEY, JSON.stringify(Object.assign({}, CFG, {startKey:k}))); }catch(e){}
   return k;
 })();
-function carryOf(k){if(k in CARRY)return CARRY[k];if(k<=START_KEY)return 0;const p=prevKey(k);return GAJI+carryOf(p)-periodOut(p);}
+function carryOf(k){if(k in CARRY)return CARRY[k];if(k<=START_KEY)return 0;const p=prevKey(k);return gajiFor(p)+carryOf(p)-periodOut(p);}
+// simpan batas periode gaji otomatis sekali saja (periode berjalan = periode terakhir yang masih pakai gaji otomatis)
+if(CFG.gajiUntil==="__pending__"){ CFG.gajiUntil=periodKey(todayStr()); try{ localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); }catch(e){} }
 
 function render(){
   // Periode berjalan untuk Data, Grafik, Profil
@@ -1965,15 +1971,15 @@ function render(){
 }
 
 function renderData(mk, txs, by, spend, save, extra, pre){
-  const gajiNow = pre ? 0 : GAJI;
+  const gajiNow = pre ? 0 : gajiFor(mk);
   const carry = carryOf(mk), inc = gajiNow + carry + extra;
   const sisa = inc - spend - save;
   balCtx = {mk, base: gajiNow + extra - spend - save, sisa};
-  $("gajiL").textContent = extra ? "Salary & Other" : "Salary";
+  $("gajiL").textContent = gajiNow ? (extra ? "Salary & Other" : "Salary") : "Income";
   $("gaji").textContent = plain(gajiNow+extra);
   $("carryV").textContent = (carry<0?"−":"")+plain(Math.abs(carry));
   $("carryNote").hidden = true;
-  $("carryNote").textContent = "Gaji "+rp(gajiNow) + (carry>0 ? " + sisa periode lalu "+rp(carry) : carry<0 ? " − kekurangan periode lalu "+rp(-carry) : "") + (extra ? " + tambahan "+rp(extra) : "");
+  $("carryNote").textContent = (gajiNow?"Gaji "+rp(gajiNow):"Income "+rp(extra)) + (carry>0 ? " + sisa periode lalu "+rp(carry) : carry<0 ? " − kekurangan periode lalu "+rp(-carry) : "") + (extra ? " + tambahan "+rp(extra) : "");
   $("sisa").innerHTML = (sisa<0?"−":"")+'<span class="cur">Rp</span>'+plain(Math.abs(sisa));
   $("sisa").style.color = sisa<0 ? "var(--hero-bad)" : "var(--hero-ink)";
   // Hari tersisa sampai gajian & jatah aman per hari
@@ -2615,7 +2621,7 @@ $("setSave").onclick=()=>{
   const pids=new Set(parents.map(p=>p.id)); cats.forEach(c=>{ if(c.parent&&!pids.has(c.parent)) delete c.parent; });
   const pd=parseInt($("setPayday").value,10);
   if(!(pd>=1&&pd<=28)){ showToast("Payday must be between 1 and 28"); return; }
-  const cfg=Object.assign({},CFG,{name:$("setName").value.trim(),gaji:numOf($("setGaji").value),payday:pd,cats,start,parents});
+  const cfg=Object.assign({},CFG,{name:$("setName").value.trim(),gaji:CFG.gaji||0,payday:pd,cats,start,parents});
   if(pd!==PAYDAY){
     // tanggal gajian baru berlaku mulai periode berikutnya; periode lama tidak berubah
     const nk=(()=>{ let [y,m]=periodKey(todayStr()).split("-").map(Number); m++; if(m>12){m=1;y++;} return y+"-"+pad(m); })();
